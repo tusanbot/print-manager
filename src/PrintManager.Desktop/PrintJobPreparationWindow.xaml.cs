@@ -246,6 +246,8 @@ public partial class PrintJobPreparationWindow : Window
             var request = BuildRequest();
             request.Validate();
             EnsureSupportedLayout(request.Layout);
+            if (ManualDuplexCheck.IsChecked == true && request.Layout.PagesPerSheet != PrintManager.Core.Printing.PagesPerSheet.One)
+                throw new NotSupportedException("برای جلوگیری از جابه‌جایی ترتیب پشت و روی برگه‌ها، چاپ دوروی دستی فعلاً فقط با ۱ صفحه در هر برگ پشتیبانی می‌شود.");
             var selectedPath = CreateSelectedPdf(request.SelectedPages!);
 
             if (ManualDuplexCheck.IsChecked != true)
@@ -309,21 +311,61 @@ public partial class PrintJobPreparationWindow : Window
     private bool PrintPdfToQueue(string pdfPath, PrintLayoutOptions layout)
     {
         using var pdfDocument = PdfDocument.Load(pdfPath);
-        using var printDocument = pdfDocument.CreatePrintDocument();
+        using var printDocument = new PrintDocument();
         ConfigurePrintDocument(printDocument, layout);
+        var pageIndex = 0;
+        printDocument.PrintPage += (_, e) =>
+        {
+            var pagesPerSheet = (int)layout.PagesPerSheet;
+            var columns = (int)Math.Ceiling(Math.Sqrt(pagesPerSheet));
+            var rows = (int)Math.Ceiling((double)pagesPerSheet / columns);
+            var bounds = e.MarginBounds;
+            var cellWidth = (double)bounds.Width / columns;
+            var cellHeight = (double)bounds.Height / rows;
+
+            for (var slot = 0; slot < pagesPerSheet && pageIndex < pdfDocument.PageCount; slot++, pageIndex++)
+            {
+                var row = slot / columns;
+                var column = slot % columns;
+                var target = new RectangleF(
+                    (float)(bounds.Left + column * cellWidth),
+                    (float)(bounds.Top + row * cellHeight),
+                    (float)cellWidth,
+                    (float)cellHeight);
+                var sourceSize = pdfDocument.PageSizes[pageIndex];
+                var renderScale = Math.Min(
+                    target.Width * e.Graphics.DpiX / sourceSize.Width,
+                    target.Height * e.Graphics.DpiY / sourceSize.Height);
+                var renderWidth = Math.Clamp((int)Math.Ceiling(sourceSize.Width * renderScale), 1, 4000);
+                var renderHeight = Math.Clamp((int)Math.Ceiling(sourceSize.Height * renderScale), 1, 4000);
+                using var pageImage = pdfDocument.Render(pageIndex, renderWidth, renderHeight, e.Graphics.DpiX, e.Graphics.DpiY, false);
+                var fitScale = Math.Min(target.Width / pageImage.Width, target.Height / pageImage.Height);
+                var drawWidth = pageImage.Width * fitScale;
+                var drawHeight = pageImage.Height * fitScale;
+                var destination = new RectangleF(
+                    target.Left + (target.Width - drawWidth) / 2,
+                    target.Top + (target.Height - drawHeight) / 2,
+                    drawWidth,
+                    drawHeight);
+                e.Graphics.DrawImage(pageImage, destination);
+            }
+
+            e.HasMorePages = pageIndex < pdfDocument.PageCount;
+        };
+
         using var dialog = new System.Windows.Forms.PrintDialog
         {
             Document = printDocument, UseEXDialog = true, AllowPrintToFile = true, AllowSelection = false, AllowSomePages = false
         };
         printDocument.PrinterSettings.MinimumPage = 1;
-        printDocument.PrinterSettings.MaximumPage = pdfDocument.PageCount;
+        printDocument.PrinterSettings.MaximumPage = (int)Math.Ceiling((double)pdfDocument.PageCount / (int)layout.PagesPerSheet);
         printDocument.PrinterSettings.PrintRange = System.Drawing.Printing.PrintRange.AllPages;
         printDocument.PrinterSettings.Copies = checked((short)layout.Copies);
         if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return false;
         IsEnabled = false;
         try
         {
-            StatusText.Text = $"در حال ارسال مرحله چاپ به صف «{printDocument.PrinterSettings.PrinterName}»…";
+            StatusText.Text = $"در حال ارسال چاپ {layout.PagesPerSheet} صفحه در هر برگ به صف «{printDocument.PrinterSettings.PrinterName}»…";
             printDocument.Print();
             return true;
         }
@@ -392,8 +434,6 @@ public partial class PrintJobPreparationWindow : Window
 
     private static void EnsureSupportedLayout(PrintLayoutOptions layout)
     {
-        if (layout.PagesPerSheet != PrintManager.Core.Printing.PagesPerSheet.One)
-            throw new NotSupportedException("چاپ چندصفحه‌ای در هر برگ هنوز پشتیبانی نمی‌شود. گزینهٔ «۱ صفحه در هر برگ» را انتخاب کنید.");
         if (layout.ScaleMode != PageScaleMode.Fit)
             throw new NotSupportedException("چاپ در اندازهٔ واقعی هنوز پشتیبانی نمی‌شود. گزینهٔ «جای‌گیری در صفحه» را انتخاب کنید.");
     }
