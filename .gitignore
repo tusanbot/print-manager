@@ -1,0 +1,19 @@
+# .NET
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+
+# Build output
+artifacts/
+TestResults/
+
+# IDE
+.idea/
+.vscode/
+
+# Local application data
+*.db
+*.db-shm
+*.db-wal
