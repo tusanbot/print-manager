@@ -26,7 +26,7 @@ A Windows-first document preparation and print management system with a companio
 src/
   PrintManager.Core/          Domain contracts and page-selection engine
   PrintManager.Documents/     PDF and image inspection, metadata and conversion
-  PrintManager.Desktop/       Windows WPF application (planned)
+  PrintManager.Desktop/       Windows WPF image preparation application
   PrintManager.LocalAgent/    Local print API and orchestration (planned)
   PrintManager.Web/           Web panel (planned)
 tests/
@@ -47,13 +47,14 @@ Implemented:
 - Read-only PDF inspection, page counting, SHA-256 source fingerprinting and import metadata.
 - Non-destructive PDF page extraction, removal, reordering and merging.
 - JPEG/PNG batch import, dimensions and SHA-256 metadata, deterministic image reordering, configurable page numbering and image-to-PDF conversion.
+- Initial Windows WPF image preparation UI: batch import, selected-image preview, reorder/remove, configurable numbering and PDF export.
 - Automated .NET build/test workflow.
 
 Not yet implemented:
 - PDF/image preview UI and PDF page rendering.
 - Large-file bounded-memory PDF processing and preservation of advanced PDF structures.
 - Image preview UI and additional image formats (TIFF, GIF, WebP, HEIC).
-- WPF desktop, local print agent, printer discovery and print execution.
+- PDF page preview/editing, local print agent, printer discovery and print execution.
 - Web panel, SQLite persistence and job/order management.
 
 ## Requirements
@@ -67,7 +68,7 @@ Not yet implemented:
 dotnet test PrintManager.sln
 ```
 
-The core and document-engine libraries are designed to be cross-platform-testable; Windows-specific printer integration will be isolated in the desktop/agent projects.
+The desktop project targets Windows WPF. The GitHub Actions workflow builds the full solution on Windows; core and document-engine libraries remain platform-independent.
 
 ## Design principles
 
