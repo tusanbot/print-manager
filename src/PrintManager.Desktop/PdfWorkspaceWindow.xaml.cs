@@ -59,7 +59,7 @@ public partial class PdfWorkspaceWindow : Window
 
     private void Extract_Click(object sender, RoutedEventArgs e)
     {
-        var selected = _vm.Pages.Where(p => p.IsSelected).Select(p => p.PageNumber).ToArray();
+        var selected = _vm.Pages.Where(p => p.IsSelected).Select(p => p.SourcePageNumber).ToArray();
         if (_vm.SelectedDocument is null || selected.Length == 0) { MessageBox.Show(this, "یک سند و حداقل یک صفحه را انتخاب کنید."); return; }
         var path = AskOutputPath("pages-extracted.pdf");
         if (path is null) return;
@@ -93,7 +93,7 @@ public partial class PdfWorkspaceWindow : Window
         if (path is null) return;
         try
         {
-            _editor.ReorderPages(_vm.SelectedDocument.Document.SourcePath, _vm.Pages.Select(p => p.PageNumber), path);
+            _editor.ReorderPages(_vm.SelectedDocument.Document.SourcePath, _vm.Pages.Select(p => p.SourcePageNumber), path);
             _vm.Status = $"نسخه مرتب‌شده ساخته شد: {System.IO.Path.GetFileName(path)}";
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در مرتب‌سازی", MessageBoxButton.OK, MessageBoxImage.Error); }
@@ -110,7 +110,8 @@ public partial class PdfWorkspaceWindow : Window
         private PdfDocumentItem? _selectedDocument;
         public ObservableCollection<PdfDocumentItem> Documents { get; } = [];
         public ObservableCollection<PageItem> Pages { get; } = [];
-        public string Status { get; set; } = "برای شروع، فایل‌های PDF را وارد کنید.";
+        private string _status = "برای شروع، فایل‌های PDF را وارد کنید.";
+        public string Status { get => _status; set { _status = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status))); } }
         public PdfDocumentItem? SelectedDocument
         {
             get => _selectedDocument;
@@ -144,6 +145,7 @@ public partial class PdfWorkspaceWindow : Window
         private bool _isSelected;
         private int _pageNumber = pageNumber;
         public int PageNumber { get => _pageNumber; set { _pageNumber = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PageNumber))); } }
+        public int SourcePageNumber { get; } = pageNumber;
         public string PageSize { get; } = pageSize;
         public string Status => IsSelected ? "انتخاب‌شده" : "—";
         public bool IsSelected { get => _isSelected; set { _isSelected = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsSelected))); PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status))); } }
