@@ -1,6 +1,8 @@
 using System.Windows;
 using Microsoft.Win32;
 using MessageBox = System.Windows.MessageBox;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using PrintManager.Desktop.ViewModels;
 namespace PrintManager.Desktop;
 public partial class MainWindow : Window
