@@ -95,11 +95,26 @@ public partial class PrintJobPreparationWindow : Window
                 AllowSomePages = false
             };
 
+            printDocument.PrinterSettings.MinimumPage = 1;
+            printDocument.PrinterSettings.MaximumPage = _pageCount;
+            printDocument.PrinterSettings.FromPage = request.SelectedPages!.First();
+            printDocument.PrinterSettings.ToPage = request.SelectedPages!.Last();
+
             if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
             {
                 StatusText.Text = "چاپ لغو شد؛ سند تغییری نکرده است.";
                 return;
             }
+
+            var fromPage = printDocument.PrinterSettings.FromPage;
+            var toPage = printDocument.PrinterSettings.ToPage;
+            if (fromPage < 1 || toPage < fromPage || toPage > _pageCount)
+                throw new InvalidOperationException("محدوده صفحات انتخاب‌شده معتبر نیست.");
+
+            printDocument.PrinterSettings.PrintRange = System.Drawing.Printing.PrintRange.SomePages;
+            printDocument.PrinterSettings.FromPage = fromPage;
+            printDocument.PrinterSettings.ToPage = toPage;
+            printDocument.PrinterSettings.Copies = checked((short)request.Layout.Copies);
 
             IsEnabled = false;
             StatusText.Text = "در حال ارسال سند به صف چاپ ویندوز…";
@@ -165,6 +180,7 @@ public partial class PrintJobPreparationWindow : Window
         {
             DocumentPath = _documentPath,
             DocumentPageCount = _pageCount,
+            SelectedPages = ReadPageRange(FromPageText.Text, ToPageText.Text),
             Layout = layout
         };
     }
@@ -179,7 +195,6 @@ public partial class PrintJobPreparationWindow : Window
 
     private static void ConfigurePrintDocument(PrintDocument document, PrintLayoutOptions layout)
     {
-        document.PrinterSettings.Copies = checked((short)layout.Copies);
         document.DefaultPageSettings.Landscape = layout.Orientation == PageOrientation.Landscape;
         document.DefaultPageSettings.PaperSize = layout.PaperSize switch
         {
@@ -197,6 +212,15 @@ public partial class PrintJobPreparationWindow : Window
 
     private static int MmToHundredthsOfInch(double millimetres) =>
         checked((int)Math.Round(millimetres / 25.4 * 100, MidpointRounding.AwayFromZero));
+
+    private IReadOnlyList<int> ReadPageRange(string fromText, string toText)
+    {
+        var from = ReadInt(fromText, "از صفحه");
+        var to = ReadInt(toText, "تا صفحه");
+        if (from < 1 || to < from || to > _pageCount)
+            throw new ArgumentOutOfRangeException(nameof(fromText), $"محدوده صفحات باید بین ۱ و {_pageCount} و با ترتیب صحیح باشد.");
+        return Enumerable.Range(from, to - from + 1).ToArray();
+    }
 
     private static int ReadInt(string text, string field)
     {
