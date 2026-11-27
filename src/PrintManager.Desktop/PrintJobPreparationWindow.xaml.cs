@@ -317,6 +317,7 @@ public partial class PrintJobPreparationWindow : Window
         var pageIndex = 0;
         printDocument.PrintPage += (_, e) =>
         {
+            var graphics = e.Graphics ?? throw new InvalidOperationException("سطح گرافیکی چاپگر در دسترس نیست.");
             var pagesPerSheet = (int)layout.PagesPerSheet;
             var columns = pagesPerSheet == 2 && !printDocument.DefaultPageSettings.Landscape
                 ? 1
@@ -337,8 +338,8 @@ public partial class PrintJobPreparationWindow : Window
                     (float)cellHeight);
                 var sourceSize = pageSizes[pageIndex];
                 var renderScale = Math.Min(
-                    target.Width * e.Graphics.DpiX / sourceSize.Width,
-                    target.Height * e.Graphics.DpiY / sourceSize.Height);
+                    target.Width * graphics.DpiX / sourceSize.Width,
+                    target.Height * graphics.DpiY / sourceSize.Height);
                 var renderWidth = Math.Clamp((int)Math.Ceiling(sourceSize.Width * renderScale), 1, 4000);
                 var renderHeight = Math.Clamp((int)Math.Ceiling(sourceSize.Height * renderScale), 1, 4000);
                 using var pageImage = pdfDocument.Render(pageIndex, renderWidth, renderHeight, e.Graphics.DpiX, e.Graphics.DpiY, false);
@@ -350,7 +351,7 @@ public partial class PrintJobPreparationWindow : Window
                     target.Top + (target.Height - drawHeight) / 2,
                     drawWidth,
                     drawHeight);
-                e.Graphics.DrawImage(pageImage, destination);
+                graphics.DrawImage(pageImage, destination);
             }
 
             e.HasMorePages = pageIndex < pdfDocument.PageCount;
