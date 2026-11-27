@@ -7,13 +7,13 @@ The first document-engine milestone adds read-only PDF inspection.
 - Accepts a local PDF path.
 - Rejects unsupported extensions and missing files with explicit exceptions.
 - Computes a SHA-256 fingerprint using a buffered, asynchronous file stream.
-- Reads the PDF page count through PdfPig.
+- Rewinds the same seekable stream and reads the PDF page count through PdfPig.
 - Returns an immutable ImportedDocument descriptor with source path, file size, hash, page count and import timestamp.
 - Does not write to, rename, or replace the original file.
 
 ## Memory and performance
 
-The hash is computed as a stream with a 128 KiB buffer. The inspector does not render pages into bitmaps or create an in-memory page collection. PDF parsing still has a cost that depends on document structure and must be profiled against large and malformed real-world files.
+The hash is computed as a stream with a 128 KiB buffer. The inspector passes a seekable FileStream to PdfPig rather than using the path overload, which reads the entire file into memory. This avoids an unnecessary full-file byte-array copy. PdfPig still parses the PDF cross-reference/catalog structures, so memory and latency must be profiled against large and malformed real-world files. Page bitmaps are not rendered or accumulated in this milestone.
 
 ## Important boundary
 
