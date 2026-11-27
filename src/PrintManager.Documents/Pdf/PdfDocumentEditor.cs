@@ -22,7 +22,7 @@ public sealed class PdfDocumentEditor
 
         TransformSingleSource(sourcePath, outputPath, cancellationToken, (source, output) =>
         {
-            ValidatePageNumbers(pages, source.PageCount);
+            ValidatePageNumbers(pages, source.Pages.Count);
             foreach (var pageNumber in pages)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -42,11 +42,11 @@ public sealed class PdfDocumentEditor
 
         TransformSingleSource(sourcePath, outputPath, cancellationToken, (source, output) =>
         {
-            ValidatePageNumbers(removed, source.PageCount, allowEmpty: true);
-            if (removed.Count == source.PageCount)
+            ValidatePageNumbers(removed, source.Pages.Count, allowEmpty: true);
+            if (removed.Count == source.Pages.Count)
                 throw new ArgumentException("Removing every page would create an empty PDF.", nameof(pageNumbersToRemove));
 
-            for (var pageNumber = 1; pageNumber <= source.PageCount; pageNumber++)
+            for (var pageNumber = 1; pageNumber <= source.Pages.Count; pageNumber++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!removed.Contains(pageNumber))
@@ -66,9 +66,9 @@ public sealed class PdfDocumentEditor
 
         TransformSingleSource(sourcePath, outputPath, cancellationToken, (source, output) =>
         {
-            if (order.Length != source.PageCount ||
-                order.Distinct().Count() != source.PageCount ||
-                order.Any(page => page < 1 || page > source.PageCount))
+            if (order.Length != source.Pages.Count ||
+                order.Distinct().Count() != source.Pages.Count ||
+                order.Any(page => page < 1 || page > source.Pages.Count))
             {
                 throw new ArgumentException(
                     "Page order must contain every page number exactly once.",
@@ -118,7 +118,7 @@ public sealed class PdfDocumentEditor
                 }
             }
 
-            if (output.PageCount == 0)
+            if (output.Pages.Count == 0)
                 throw new InvalidOperationException("The merged document contains no pages.");
 
             output.Save(temporaryPath);
@@ -151,7 +151,7 @@ public sealed class PdfDocumentEditor
             using var output = new PdfDocument();
             transform(source, output);
 
-            if (output.PageCount == 0)
+            if (output.Pages.Count == 0)
                 throw new InvalidOperationException("The output document contains no pages.");
 
             output.Save(temporaryPath);
