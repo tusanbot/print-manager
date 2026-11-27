@@ -7,6 +7,7 @@ using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using MessageBox = System.Windows.MessageBox;
 using PrintManager.Core.Printing;
 using PrintManager.Documents.Pdf;
+using PrintManager.Documents.Images;
 
 namespace PrintManager.Desktop;
 
@@ -15,6 +16,9 @@ public partial class PrintJobPreparationWindow : Window
     private readonly PdfDocumentInspector _inspector = new();
     private string? _documentPath;
     private int _pageCount;
+    private string? _temporaryPdfPath;
+    private readonly ImageDocumentInspector _imageInspector = new();
+    private readonly ImagePdfConverter _imagePdfConverter = new();
 
     public PrintJobPreparationWindow()
     {
@@ -26,29 +30,59 @@ public partial class PrintJobPreparationWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "انتخاب سند PDF برای چاپ",
-            Filter = "فایل PDF|*.pdf",
+            Filter = "اسناد قابل چاپ|*.pdf;*.jpg;*.jpeg;*.png|PDF|*.pdf|تصاویر|*.jpg;*.jpeg;*.png",
             CheckFileExists = true,
-            Multiselect = false
+            Multiselect = true
         };
         if (dialog.ShowDialog(this) != true) return;
+
+        var selectedPaths = dialog.FileNames;
+        var hasPdf = selectedPaths.Any(path => string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase));
+        if (hasPdf && (selectedPaths.Length != 1 || !string.Equals(Path.GetExtension(selectedPaths[0]), ".pdf", StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(this, "فایل PDF را جداگانه انتخاب کنید؛ برای تصاویر می‌توانید چند فایل را هم‌زمان انتخاب کنید.", "انتخاب فایل نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
 
         try
         {
             IsEnabled = false;
             StatusText.Text = "در حال خواندن مشخصات PDF…";
-            var document = await _inspector.InspectAsync(dialog.FileName);
+            string pdfPath;
+            if (hasPdf)
+            {
+                pdfPath = selectedPaths[0];
+            }
+            else
+            {
+                var images = new List<ImageDocument>();
+                for (var index = 0; index < selectedPaths.Length; index++)
+                    images.Add(await _imageInspector.InspectAsync(selectedPaths[index], index));
+
+                var temporaryDirectory = Path.Combine(Path.GetTempPath(), "PrintManager", "PrintJobs");
+                Directory.CreateDirectory(temporaryDirectory);
+                _temporaryPdfPath = Path.Combine(temporaryDirectory, $"images-{Guid.NewGuid():N}.pdf");
+                _imagePdfConverter.ConvertToPdf(images, _temporaryPdfPath);
+                pdfPath = _temporaryPdfPath;
+            }
+
+            var document = await _inspector.InspectAsync(pdfPath);
             _documentPath = document.SourcePath;
             _pageCount = document.PageCount;
             FromPageText.Text = "1";
             ToPageText.Text = _pageCount.ToString(CultureInfo.InvariantCulture);
             PathText.Text = document.SourcePath;
             DocumentInfo.Text = $"نام: {document.FileName}    |    تعداد صفحات: {_pageCount:N0}    |    حجم: {document.SizeBytes:N0} بایت";
-            StatusText.Text = "سند خوانده شد. تنظیمات را بررسی و سفارش را چاپ کنید.";
+            StatusText.Text = hasPdf
+                ? "فایل PDF آماده چاپ است."
+                : $"تعداد {selectedPaths.Length} تصویر به یک PDF موقت تبدیل شد؛ فایل‌های اصلی بدون تغییر باقی ماندند.";
+            if (!hasPdf) DocumentInfo.Text += "    |    منبع: تصاویر انتخاب‌شده";
         }
         catch (Exception ex)
         {
             _documentPath = null;
             _pageCount = 0;
+            DeleteTemporaryPdf();
             FromPageText.Text = "1";
             ToPageText.Text = "1";
             PathText.Text = string.Empty;
@@ -238,6 +272,15 @@ public partial class PrintJobPreparationWindow : Window
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
             throw new FormatException($"مقدار «{field}» باید عدد باشد؛ برای اعشار از نقطه استفاده کنید.");
         return value;
+    }
+
+    private void DeleteTemporaryPdf()
+    {
+        if (_temporaryPdfPath is null) return;
+        try { if (File.Exists(_temporaryPdfPath)) File.Delete(_temporaryPdfPath); }
+        catch (IOException) { /* Temporary files can be cleaned up on the next application start. */ }
+        catch (UnauthorizedAccessException) { /* Do not block closing the print window. */ }
+        _temporaryPdfPath = null;
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
