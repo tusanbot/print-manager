@@ -101,7 +101,16 @@ public sealed class ImagePdfConverter
         using var stream = new FileStream(
             image.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
             128 * 1024, FileOptions.SequentialScan);
-        var currentHash = SHA256.HashData(stream, cancellationToken);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[128 * 1024];
+        int bytesRead;
+        while ((bytesRead = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            hash.AppendData(buffer, 0, bytesRead);
+        }
+
+        var currentHash = hash.GetHashAndReset();
         if (!string.Equals(Convert.ToHexString(currentHash), image.Sha256, StringComparison.Ordinal))
             throw new IOException($"The source image '{image.FileName}' changed after import. Import it again before conversion.");
     }
@@ -117,26 +126,27 @@ public sealed class ImagePdfConverter
         using var bitmap = SKBitmap.Decode(image.SourcePath)
             ?? throw new InvalidDataException($"The image '{image.FileName}' could not be decoded.");
         using var canvas = new SKCanvas(bitmap);
+        var fontSizePixels = (float)(options.FontSizePoints / PointsPerPixelAt96Dpi);
+        using var font = new SKFont(SKTypeface.Default, fontSizePixels);
         using var textPaint = new SKPaint
         {
             IsAntialias = true,
-            TextSize = (float)(options.FontSizePoints / PointsPerPixelAt96Dpi),
             Color = SKColor.Parse(options.TextColor),
             Style = SKPaintStyle.Fill
         };
 
         var text = options.FormatNumber(index);
-        var textWidth = textPaint.MeasureText(text);
+        var textWidth = font.MeasureText(text);
         var margin = (float)(options.MarginPoints / PointsPerPixelAt96Dpi);
-        var padding = Math.Max(4f, textPaint.TextSize * 0.25f);
+        var padding = Math.Max(4f, fontSizePixels * 0.25f);
         var x = options.Placement is ImageNumberPlacement.TopRight or ImageNumberPlacement.BottomRight
             ? bitmap.Width - margin - padding - textWidth
             : margin + padding;
         var baseline = options.Placement is ImageNumberPlacement.TopLeft or ImageNumberPlacement.TopRight
-            ? margin + padding + textPaint.TextSize
+            ? margin + padding + fontSizePixels
             : bitmap.Height - margin - padding;
 
-        if (x < padding || baseline - textPaint.TextSize < padding ||
+        if (x < padding || baseline - fontSizePixels < padding ||
             x + textWidth + padding > bitmap.Width || baseline + padding > bitmap.Height)
         {
             throw new ArgumentException(
@@ -152,12 +162,12 @@ public sealed class ImagePdfConverter
                 IsAntialias = true
             };
             canvas.DrawRect(
-                new SKRect(x - padding, baseline - textPaint.TextSize - padding,
+                new SKRect(x - padding, baseline - fontSizePixels - padding,
                     x + textWidth + padding, baseline + padding),
                 backgroundPaint);
         }
 
-        canvas.DrawText(text, x, baseline, textPaint);
+        canvas.DrawText(text, x, baseline, SKTextAlign.Left, font, textPaint);
         canvas.Flush();
 
         var numberedPath = Path.Combine(temporaryDirectory, $"{index:D6}.png");
