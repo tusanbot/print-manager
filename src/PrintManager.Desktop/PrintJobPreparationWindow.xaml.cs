@@ -80,8 +80,7 @@ public partial class PrintJobPreparationWindow : Window
             _previewPages.Clear();
             for (var page = 1; page <= _pageCount; page++) _previewPages.Add(new PreviewPageItem(page));
             PreviewPagesList.SelectedIndex = 0;
-            FromPageText.Text = "1";
-            ToPageText.Text = _pageCount.ToString(CultureInfo.InvariantCulture);
+            PageSelectionText.Text = string.Empty;
             PathText.Text = document.SourcePath;
             DocumentInfo.Text = $"نام: {document.FileName}    |    تعداد صفحات: {_pageCount:N0}    |    حجم: {document.SizeBytes:N0} بایت";
             StatusText.Text = hasPdf
@@ -97,8 +96,7 @@ public partial class PrintJobPreparationWindow : Window
             PagePreviewImage.Source = null;
             DeleteTemporaryPdf();
             DeleteReorderedPdf();
-            FromPageText.Text = "1";
-            ToPageText.Text = "1";
+            PageSelectionText.Text = string.Empty;
             PathText.Text = string.Empty;
             DocumentInfo.Text = string.Empty;
             StatusText.Text = "خواندن سند ناموفق بود.";
@@ -157,16 +155,49 @@ public partial class PrintJobPreparationWindow : Window
         StatusText.Text = "ترتیب صفحه تغییر کرد؛ ترتیب جدید هنگام چاپ اعمال می‌شود.";
     }
 
-    private string CreateOrderedPdfIfNeeded()
+
+    private IReadOnlyList<int> ReadSelectedPages(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return _previewPages.Select(page => page.SourcePageNumber).ToArray();
+
+        var selectedPositions = new SortedSet<int>();
+        foreach (var token in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = token.Split('-', StringSplitOptions.TrimEntries);
+            if (parts.Length is < 1 or > 2 ||
+                !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var start))
+                throw new FormatException($"شماره یا محدوده صفحه نامعتبر است: {token}");
+
+            var end = start;
+            if (parts.Length == 2 &&
+                !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out end))
+                throw new FormatException($"شماره یا محدوده صفحه نامعتبر است: {token}");
+            if (start < 1 || end < start || end > _previewPages.Count)
+                throw new ArgumentOutOfRangeException(nameof(text), $"شماره صفحات باید بین ۱ و {_previewPages.Count} باشد و محدوده‌ها صعودی باشند.");
+
+            for (var page = start; page <= end; page++)
+                if (!selectedPositions.Add(page))
+                    throw new ArgumentException($"صفحه {page} بیش از یک بار انتخاب شده است.");
+        }
+
+        if (selectedPositions.Count == 0)
+            throw new ArgumentException("حداقل یک صفحه برای چاپ انتخاب کنید.");
+
+        return selectedPositions.Select(position => _previewPages[position - 1].SourcePageNumber).ToArray();
+    }
+
+    private string CreateSelectedPdf(IReadOnlyList<int> selectedSourcePages)
     {
         if (_documentPath is null) throw new InvalidOperationException("ابتدا یک سند انتخاب کنید.");
-        var order = _previewPages.Select(page => page.SourcePageNumber).ToArray();
-        if (order.Length == 0 || order.SequenceEqual(Enumerable.Range(1, _pageCount))) return _documentPath;
+        var isIdentity = selectedSourcePages.SequenceEqual(Enumerable.Range(1, _pageCount));
+        if (isIdentity) return _documentPath;
+
         DeleteReorderedPdf();
         var directory = Path.Combine(Path.GetTempPath(), "PrintManager", "PrintJobs");
         Directory.CreateDirectory(directory);
-        _reorderedPdfPath = Path.Combine(directory, $"ordered-{Guid.NewGuid():N}.pdf");
-        _pdfEditor.ReorderPages(_documentPath, order, _reorderedPdfPath);
+        _reorderedPdfPath = Path.Combine(directory, $"selection-{Guid.NewGuid():N}.pdf");
+        _pdfEditor.ExtractPages(_documentPath, selectedSourcePages, _reorderedPdfPath);
         return _reorderedPdfPath;
     }
 
@@ -203,7 +234,7 @@ public partial class PrintJobPreparationWindow : Window
             request.Validate();
             EnsureSupportedLayout(request.Layout);
 
-            var printPath = CreateOrderedPdfIfNeeded();
+            var printPath = CreateSelectedPdf(request.SelectedPages!);
             using var pdfDocument = PdfDocument.Load(printPath);
             using var printDocument = pdfDocument.CreatePrintDocument();
             ConfigurePrintDocument(printDocument, request.Layout);
@@ -218,9 +249,7 @@ public partial class PrintJobPreparationWindow : Window
             };
 
             printDocument.PrinterSettings.MinimumPage = 1;
-            printDocument.PrinterSettings.MaximumPage = _pageCount;
-            printDocument.PrinterSettings.FromPage = request.SelectedPages!.First();
-            printDocument.PrinterSettings.ToPage = request.SelectedPages!.Last();
+            printDocument.PrinterSettings.MaximumPage = request.SelectedPages!.Count;
 
             if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
             {
@@ -228,14 +257,7 @@ public partial class PrintJobPreparationWindow : Window
                 return;
             }
 
-            var fromPage = request.SelectedPages!.First();
-            var toPage = request.SelectedPages!.Last();
-            if (fromPage < 1 || toPage < fromPage || toPage > _pageCount)
-                throw new InvalidOperationException("محدوده صفحات انتخاب‌شده معتبر نیست.");
-
-            printDocument.PrinterSettings.PrintRange = System.Drawing.Printing.PrintRange.SomePages;
-            printDocument.PrinterSettings.FromPage = fromPage;
-            printDocument.PrinterSettings.ToPage = toPage;
+            printDocument.PrinterSettings.PrintRange = System.Drawing.Printing.PrintRange.AllPages;
             printDocument.PrinterSettings.Copies = checked((short)request.Layout.Copies);
 
             IsEnabled = false;
@@ -302,7 +324,7 @@ public partial class PrintJobPreparationWindow : Window
         {
             DocumentPath = _documentPath,
             DocumentPageCount = _pageCount,
-            SelectedPages = ReadPageRange(FromPageText.Text, ToPageText.Text),
+            SelectedPages = ReadSelectedPages(PageSelectionText.Text),
             Layout = layout
         };
     }
@@ -334,15 +356,6 @@ public partial class PrintJobPreparationWindow : Window
 
     private static int MmToHundredthsOfInch(double millimetres) =>
         checked((int)Math.Round(millimetres / 25.4 * 100, MidpointRounding.AwayFromZero));
-
-    private IReadOnlyList<int> ReadPageRange(string fromText, string toText)
-    {
-        var from = ReadInt(fromText, "از صفحه");
-        var to = ReadInt(toText, "تا صفحه");
-        if (from < 1 || to < from || to > _pageCount)
-            throw new ArgumentOutOfRangeException(nameof(fromText), $"محدوده صفحات باید بین ۱ و {_pageCount} و با ترتیب صحیح باشد.");
-        return Enumerable.Range(from, to - from + 1).ToArray();
-    }
 
     private static int ReadInt(string text, string field)
     {
