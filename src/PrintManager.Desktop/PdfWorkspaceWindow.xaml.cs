@@ -238,7 +238,9 @@ public partial class PdfWorkspaceWindow : Window
         private PdfDocumentItem? _selectedDocument;
         public ObservableCollection<PdfDocumentItem> Documents { get; } = [];
         public ObservableCollection<PageItem> Pages { get; } = [];
-        private string _status = "برای شروع، فایل‌های PDF را وارد کنید.";\n        private System.Windows.Media.ImageSource? _previewImage;\n        public System.Windows.Media.ImageSource? PreviewImage { get => _previewImage; set { _previewImage = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreviewImage))); } }
+        private string _status = "برای شروع، فایل‌های PDF را وارد کنید.";
+        private System.Windows.Media.ImageSource? _previewImage;
+        public System.Windows.Media.ImageSource? PreviewImage { get => _previewImage; set { _previewImage = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreviewImage))); } }
         public string Status { get => _status; set { _status = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status))); } }
         public PdfDocumentItem? SelectedDocument
         {
