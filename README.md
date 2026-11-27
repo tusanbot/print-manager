@@ -25,18 +25,19 @@ A Windows-first document preparation and print management system with a companio
 ```text
 src/
   PrintManager.Core/          Domain contracts and page-selection engine
-  PrintManager.Documents/     PDF inspection and document metadata
+  PrintManager.Documents/     PDF and image inspection, metadata and conversion
   PrintManager.Desktop/       Windows WPF application (planned)
   PrintManager.LocalAgent/    Local print API and orchestration (planned)
   PrintManager.Web/           Web panel (planned)
 tests/
   PrintManager.Core.Tests/    Core tests
-  PrintManager.Documents.Tests/ PDF document-engine tests
+  PrintManager.Documents.Tests/ PDF and image document-engine tests
 docs/
   architecture.md
   page-selection.md
   pdf-ingestion.md
   pdf-page-operations.md
+  image-ingestion-and-pdf.md
 ```
 
 ## Development status
@@ -45,12 +46,13 @@ Implemented:
 - Deterministic page selection with range unions, odd/even filtering and reverse order.
 - Read-only PDF inspection, page counting, SHA-256 source fingerprinting and import metadata.
 - Non-destructive PDF page extraction, removal, reordering and merging.
+- JPEG/PNG batch import, dimensions and SHA-256 metadata, deterministic image reordering, configurable page numbering and image-to-PDF conversion.
 - Automated .NET build/test workflow.
 
 Not yet implemented:
-- PDF page rendering and preview generation.
+- PDF/image preview UI and PDF page rendering.
 - Large-file bounded-memory PDF processing and preservation of advanced PDF structures.
-- Image ingestion/numbering and preview UI.
+- Image preview UI and additional image formats (TIFF, GIF, WebP, HEIC).
 - WPF desktop, local print agent, printer discovery and print execution.
 - Web panel, SQLite persistence and job/order management.
 
