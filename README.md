@@ -55,7 +55,7 @@ Not yet implemented:
 - Large-file bounded-memory PDF processing and preservation of advanced PDF structures.
 - Image preview UI and additional image formats (TIFF, GIF, WebP, HEIC).
 - PDF page preview/editing, dedicated local print agent and web-based printer discovery/job management.
-- Desktop PDF/image printing through the Windows print dialog, including paper, orientation, margins, copies, page preview, page reordering and non-contiguous page selection (for example `1,3,5-7`). Selected pages are assembled in the requested order into a temporary PDF; source PDFs and images remain unchanged. Multi-page-per-sheet and actual-size scaling are not yet applied by the desktop print workflow.
+- Desktop PDF/image printing through the Windows print dialog, including paper, orientation, margins, copies, page preview, page reordering, non-contiguous page selection (for example `1,3,5-7`), odd/even filtering, and guided manual duplex printing. Selected pages are assembled in the requested order into temporary PDFs; manual duplex submits front and back sides in separate print passes with configurable back-side sequence and a re-feed prompt. Printer-specific paper re-feed orientation must be verified by the operator, preferably with a test sheet. Source PDFs and images remain unchanged. Multi-page-per-sheet and actual-size scaling are not yet applied by the desktop print workflow.
 - Web panel, SQLite persistence and job/order management.
 
 ## Requirements
