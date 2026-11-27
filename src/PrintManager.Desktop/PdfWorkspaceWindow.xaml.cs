@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
 using System.IO;
-using PdfiumViewer;
+using PdfiumViewer.Core;
 using PdfPigDocument = UglyToad.PdfPig.PdfDocument;
 using Microsoft.Win32;
 using PrintManager.Documents.Models;
@@ -39,7 +39,7 @@ public partial class PdfWorkspaceWindow : Window
 
         try
         {
-            using var pdf = PdfiumViewer.PdfDocument.Load(_vm.SelectedDocument.Document.SourcePath);
+            using var pdf = PdfDocument.Load(_vm.SelectedDocument.Document.SourcePath);
             var size = pdf.PageSizes[page.SourcePageNumber - 1];
             const int maxWidth = 260;
             const int maxHeight = 340;
