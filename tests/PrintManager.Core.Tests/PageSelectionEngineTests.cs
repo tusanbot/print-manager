@@ -82,3 +82,61 @@ public sealed class PageSelectionEngineTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new PageRange(5, 4));
     }
 }
+
+
+public sealed class PrintLayoutOptionsTests
+{
+    [Fact]
+    public void DefaultsToA4PortraitFitSinglePageAndOneCopy()
+    {
+        var options = new PrintManager.Core.Printing.PrintLayoutOptions();
+
+        Assert.Equal(PrintManager.Core.Printing.PaperSize.A4, options.PaperSize);
+        Assert.Equal(PrintManager.Core.Printing.PageOrientation.Portrait, options.Orientation);
+        Assert.Equal(PrintManager.Core.Printing.PageScaleMode.Fit, options.ScaleMode);
+        Assert.Equal(PrintManager.Core.Printing.PagesPerSheet.One, options.PagesPerSheet);
+        Assert.Equal(1, options.Copies);
+        options.Validate();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1000)]
+    public void RejectsCopyCountsOutsideSupportedRange(int copies)
+    {
+        var options = new PrintManager.Core.Printing.PrintLayoutOptions { Copies = copies };
+
+        Assert.Throws<ArgumentOutOfRangeException>(options.Validate);
+    }
+
+    [Theory]
+    [InlineData(-0.1)]
+    [InlineData(100.1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void RejectsInvalidMargins(double margin)
+    {
+        var options = new PrintManager.Core.Printing.PrintLayoutOptions { MarginLeftMm = margin };
+
+        Assert.Throws<ArgumentOutOfRangeException>(options.Validate);
+    }
+
+    [Fact]
+    public void AcceptsExplicitLayoutAndMargins()
+    {
+        var options = new PrintManager.Core.Printing.PrintLayoutOptions
+        {
+            PaperSize = PrintManager.Core.Printing.PaperSize.Legal,
+            Orientation = PrintManager.Core.Printing.PageOrientation.Landscape,
+            ScaleMode = PrintManager.Core.Printing.PageScaleMode.ActualSize,
+            PagesPerSheet = PrintManager.Core.Printing.PagesPerSheet.Four,
+            Copies = 3,
+            MarginTopMm = 5,
+            MarginRightMm = 8,
+            MarginBottomMm = 5,
+            MarginLeftMm = 8
+        };
+
+        options.Validate();
+    }
+}
