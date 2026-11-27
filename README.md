@@ -30,7 +30,8 @@ src/
   PrintManager.LocalAgent/    Local print API and orchestration (planned)
   PrintManager.Web/           Web panel (planned)
 tests/
-  PrintManager.Core.Tests/    Core and document-engine tests
+  PrintManager.Core.Tests/    Core tests
+  PrintManager.Documents.Tests/ PDF document-engine tests
 docs/
   architecture.md
   page-selection.md
