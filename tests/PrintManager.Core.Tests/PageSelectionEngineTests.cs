@@ -112,13 +112,20 @@ public sealed class PrintLayoutOptionsTests
     [Theory]
     [InlineData(-0.1)]
     [InlineData(100.1)]
-    [InlineData(double.NaN)]
-    [InlineData(double.PositiveInfinity)]
     public void RejectsInvalidMargins(double margin)
     {
         var options = new PrintManager.Core.Printing.PrintLayoutOptions { MarginLeftMm = margin };
 
         Assert.Throws<ArgumentOutOfRangeException>(options.Validate);
+    }
+
+    [Fact]
+    public void RejectsNonFiniteMargins()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new PrintManager.Core.Printing.PrintLayoutOptions { MarginTopMm = double.NaN }.Validate());
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new PrintManager.Core.Printing.PrintLayoutOptions { MarginTopMm = double.PositiveInfinity }.Validate());
     }
 
     [Fact]
