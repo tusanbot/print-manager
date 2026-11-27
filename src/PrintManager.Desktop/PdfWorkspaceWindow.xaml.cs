@@ -6,6 +6,7 @@ using System.Windows.Input;
 using Microsoft.Win32;
 using PrintManager.Documents.Models;
 using PrintManager.Documents.Pdf;
+using PrintManager.Core.PageSelection;
 using UglyToad.PdfPig;
 
 namespace PrintManager.Desktop;
@@ -77,6 +78,53 @@ public partial class PdfWorkspaceWindow : Window
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "خطا در ورود PDF", MessageBoxButton.OK, MessageBoxImage.Error); }
         finally { IsEnabled = true; }
+    }
+
+    private void ApplySelection_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.SelectedDocument is null) return;
+        try
+        {
+            var ranges = new List<PageRange>();
+            var rawRanges = RangesInput.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(rawRanges))
+            {
+                foreach (var token in rawRanges.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = token.Split('-', StringSplitOptions.TrimEntries);
+                    if (parts.Length is < 1 or > 2 ||
+                        !int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var start))
+                        throw new FormatException($"محدوده نامعتبر است: {token}");
+                    var end = start;
+                    if (parts.Length == 2 &&
+                        !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out end))
+                        throw new FormatException($"محدوده نامعتبر است: {token}");
+                    ranges.Add(new PageRange(start, end));
+                }
+            }
+
+            var parity = ParityPicker.SelectedIndex switch
+            {
+                1 => PageParity.Odd,
+                2 => PageParity.Even,
+                _ => PageParity.All
+            };
+            var selected = PageSelectionEngine.Select(_vm.Pages.Count, new PageSelectionRequest
+            {
+                Ranges = ranges.Count == 0 ? null : ranges,
+                Parity = parity,
+                Reverse = ReversePicker.IsChecked == true
+            }).ToHashSet();
+
+            foreach (var page in _vm.Pages)
+                page.IsSelected = selected.Contains(page.SourcePageNumber);
+
+            _vm.Status = $"فیلتر اعمال شد؛ {selected.Count} صفحه انتخاب شد.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "فیلتر صفحات نامعتبر است", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void SelectAll_Click(object sender, RoutedEventArgs e) { foreach (var page in _vm.Pages) page.IsSelected = true; }
