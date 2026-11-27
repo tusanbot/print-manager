@@ -113,7 +113,7 @@ public partial class PdfWorkspaceWindow : Window
 
     private void Remove_Click(object sender, RoutedEventArgs e)
     {
-        var selected = _vm.Pages.Where(p => p.IsSelected).Select(p => p.PageNumber).ToArray();
+        var selected = _vm.Pages.Where(p => p.IsSelected).Select(p => p.SourcePageNumber).ToArray();
         if (_vm.SelectedDocument is null || selected.Length == 0) { MessageBox.Show(this, "صفحات موردنظر را انتخاب کنید."); return; }
         if (selected.Length >= _vm.Pages.Count) { MessageBox.Show(this, "نمی‌توان همه صفحات را حذف کرد؛ سند خروجی باید حداقل یک صفحه داشته باشد."); return; }
         var path = AskOutputPath("pages-removed.pdf");
