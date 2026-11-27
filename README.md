@@ -18,7 +18,7 @@ A Windows-first document preparation and print management system with a companio
 - **Local API/agent:** ASP.NET Core (planned).
 - **Persistence:** SQLite (planned).
 - **Core:** UI-independent .NET libraries for domain contracts and page selection.
-- **Documents:** PDF inspection and import metadata; transformations and previews are planned.
+- **Documents:** PDF inspection, import metadata and non-destructive page transformations; previews are planned.
 
 ## Repository layout
 
