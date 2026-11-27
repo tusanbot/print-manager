@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.IO;
+using System.Collections.ObjectModel;
+using System.Windows.Media.Imaging;
 using System.Drawing.Printing;
 using System.Windows;
 using Microsoft.Win32;
@@ -20,10 +22,15 @@ public partial class PrintJobPreparationWindow : Window
     private string? _temporaryPdfPath;
     private readonly ImageDocumentInspector _imageInspector = new();
     private readonly ImagePdfConverter _imagePdfConverter = new();
+    private readonly PdfDocumentEditor _pdfEditor = new();
+    private readonly ObservableCollection<PreviewPageItem> _previewPages = new();
+    private string? _reorderedPdfPath;
 
     public PrintJobPreparationWindow()
     {
         InitializeComponent();
+        PreviewPagesList.ItemsSource = _previewPages;
+        Closed += (_, _) => { DeleteTemporaryPdf(); DeleteReorderedPdf(); };
     }
 
     private async void ChoosePdf_Click(object sender, RoutedEventArgs e)
@@ -70,6 +77,9 @@ public partial class PrintJobPreparationWindow : Window
             var document = await _inspector.InspectAsync(pdfPath);
             _documentPath = document.SourcePath;
             _pageCount = document.PageCount;
+            _previewPages.Clear();
+            for (var page = 1; page <= _pageCount; page++) _previewPages.Add(new PreviewPageItem(page));
+            PreviewPagesList.SelectedIndex = 0;
             FromPageText.Text = "1";
             ToPageText.Text = _pageCount.ToString(CultureInfo.InvariantCulture);
             PathText.Text = document.SourcePath;
@@ -83,7 +93,10 @@ public partial class PrintJobPreparationWindow : Window
         {
             _documentPath = null;
             _pageCount = 0;
+            _previewPages.Clear();
+            PagePreviewImage.Source = null;
             DeleteTemporaryPdf();
+            DeleteReorderedPdf();
             FromPageText.Text = "1";
             ToPageText.Text = "1";
             PathText.Text = string.Empty;
@@ -95,6 +108,75 @@ public partial class PrintJobPreparationWindow : Window
         {
             IsEnabled = true;
         }
+    }
+
+
+    private void PreviewPagesList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (PreviewPagesList.SelectedItem is not PreviewPageItem page || string.IsNullOrWhiteSpace(_documentPath)) return;
+        try
+        {
+            using var pdf = PdfDocument.Load(_documentPath);
+            var size = pdf.PageSizes[page.SourcePageNumber - 1];
+            const int maxWidth = 900;
+            const int maxHeight = 650;
+            var scale = Math.Min((double)maxWidth / size.Width, (double)maxHeight / size.Height);
+            var width = Math.Max(1, (int)Math.Round(size.Width * scale));
+            var height = Math.Max(1, (int)Math.Round(size.Height * scale));
+            using var rendered = pdf.Render(page.SourcePageNumber - 1, width, height, 96f, 96f, false);
+            using var stream = new MemoryStream();
+            rendered.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+            stream.Position = 0;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            PagePreviewImage.Source = bitmap;
+            PreviewPageLabel.Text = $"صفحه در ترتیب چاپ: {PreviewPagesList.SelectedIndex + 1} | صفحه اصلی سند: {page.SourcePageNumber}";
+        }
+        catch (Exception ex)
+        {
+            PagePreviewImage.Source = null;
+            PreviewPageLabel.Text = $"پیش‌نمایش در دسترس نیست: {ex.Message}";
+        }
+    }
+
+    private void MovePreviewPageUp_Click(object sender, RoutedEventArgs e) => MovePreviewPage(-1);
+    private void MovePreviewPageDown_Click(object sender, RoutedEventArgs e) => MovePreviewPage(1);
+
+    private void MovePreviewPage(int offset)
+    {
+        var index = PreviewPagesList.SelectedIndex;
+        var target = index + offset;
+        if (index < 0 || target < 0 || target >= _previewPages.Count) return;
+        var selected = _previewPages[index];
+        _previewPages.Move(index, target);
+        PreviewPagesList.SelectedItem = selected;
+        StatusText.Text = "ترتیب صفحه تغییر کرد؛ ترتیب جدید هنگام چاپ اعمال می‌شود.";
+    }
+
+    private string CreateOrderedPdfIfNeeded()
+    {
+        if (_documentPath is null) throw new InvalidOperationException("ابتدا یک سند انتخاب کنید.");
+        var order = _previewPages.Select(page => page.SourcePageNumber).ToArray();
+        if (order.Length == 0 || order.SequenceEqual(Enumerable.Range(1, _pageCount))) return _documentPath;
+        DeleteReorderedPdf();
+        var directory = Path.Combine(Path.GetTempPath(), "PrintManager", "PrintJobs");
+        Directory.CreateDirectory(directory);
+        _reorderedPdfPath = Path.Combine(directory, $"ordered-{Guid.NewGuid():N}.pdf");
+        _pdfEditor.ReorderPages(_documentPath, order, _reorderedPdfPath);
+        return _reorderedPdfPath;
+    }
+
+    private void DeleteReorderedPdf()
+    {
+        if (_reorderedPdfPath is null) return;
+        try { if (File.Exists(_reorderedPdfPath)) File.Delete(_reorderedPdfPath); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        _reorderedPdfPath = null;
     }
 
     private void Validate_Click(object sender, RoutedEventArgs e)
@@ -121,7 +203,8 @@ public partial class PrintJobPreparationWindow : Window
             request.Validate();
             EnsureSupportedLayout(request.Layout);
 
-            using var pdfDocument = PdfDocument.Load(request.DocumentPath);
+            var printPath = CreateOrderedPdfIfNeeded();
+            using var pdfDocument = PdfDocument.Load(printPath);
             using var printDocument = pdfDocument.CreatePrintDocument();
             ConfigurePrintDocument(printDocument, request.Layout);
 
@@ -273,6 +356,12 @@ public partial class PrintJobPreparationWindow : Window
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
             throw new FormatException($"مقدار «{field}» باید عدد باشد؛ برای اعشار از نقطه استفاده کنید.");
         return value;
+    }
+
+    private sealed class PreviewPageItem(int sourcePageNumber)
+    {
+        public int SourcePageNumber { get; } = sourcePageNumber;
+        public string DisplayName => $"صفحه {SourcePageNumber}";
     }
 
     private void DeleteTemporaryPdf()
