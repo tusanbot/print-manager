@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Drawing.Printing;
 using System.Windows;
 using Microsoft.Win32;
-using PdfiumViewer;
+using PdfiumViewer.Core;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
+using MessageBox = System.Windows.MessageBox;
 using PrintManager.Core.Printing;
 using PrintManager.Documents.Pdf;
 
