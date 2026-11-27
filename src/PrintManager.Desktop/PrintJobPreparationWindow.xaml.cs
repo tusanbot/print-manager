@@ -184,7 +184,18 @@ public partial class PrintJobPreparationWindow : Window
         if (selectedPositions.Count == 0)
             throw new ArgumentException("حداقل یک صفحه برای چاپ انتخاب کنید.");
 
-        return selectedPositions.Select(position => _previewPages[position - 1].SourcePageNumber).ToArray();
+        var selected = selectedPositions
+            .Where(position => ParityCombo.SelectedIndex switch
+            {
+                1 => position % 2 == 1,
+                2 => position % 2 == 0,
+                _ => true
+            })
+            .Select(position => _previewPages[position - 1].SourcePageNumber)
+            .ToArray();
+        if (selected.Length == 0)
+            throw new ArgumentException("با فیلتر فرد/زوج انتخاب‌شده، هیچ صفحه‌ای برای چاپ باقی نمانده است.");
+        return selected;
     }
 
     private string CreateSelectedPdf(IReadOnlyList<int> selectedSourcePages)
@@ -228,53 +239,103 @@ public partial class PrintJobPreparationWindow : Window
 
     private void Print_Click(object sender, RoutedEventArgs e)
     {
+        string? frontPath = null;
+        string? backPath = null;
         try
         {
             var request = BuildRequest();
             request.Validate();
             EnsureSupportedLayout(request.Layout);
+            var selectedPath = CreateSelectedPdf(request.SelectedPages!);
 
-            var printPath = CreateSelectedPdf(request.SelectedPages!);
-            using var pdfDocument = PdfDocument.Load(printPath);
-            using var printDocument = pdfDocument.CreatePrintDocument();
-            ConfigurePrintDocument(printDocument, request.Layout);
-
-            using var dialog = new System.Windows.Forms.PrintDialog
+            if (ManualDuplexCheck.IsChecked != true)
             {
-                Document = printDocument,
-                UseEXDialog = true,
-                AllowPrintToFile = true,
-                AllowSelection = false,
-                AllowSomePages = false
-            };
-
-            printDocument.PrinterSettings.MinimumPage = 1;
-            printDocument.PrinterSettings.MaximumPage = request.SelectedPages!.Count;
-
-            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
-            {
-                StatusText.Text = "چاپ لغو شد؛ سند تغییری نکرده است.";
+                if (PrintPdfToQueue(selectedPath, request.Layout))
+                    StatusText.Text = "سفارش چاپ به صف چاپ ویندوز ارسال شد؛ وضعیت چاپ فیزیکی به چاپگر وابسته است.";
+                else
+                    StatusText.Text = "ارسال چاپ لغو شد.";
                 return;
             }
 
-            printDocument.PrinterSettings.PrintRange = System.Drawing.Printing.PrintRange.AllPages;
-            printDocument.PrinterSettings.Copies = checked((short)request.Layout.Copies);
+            var frontPages = Enumerable.Range(1, request.SelectedPages!.Count).Where(position => position % 2 == 1).ToArray();
+            var backPages = Enumerable.Range(1, request.SelectedPages.Count).Where(position => position % 2 == 0).ToArray();
+            if (backPages.Length == 0)
+            {
+                MessageBox.Show(this, "برای چاپ دوروی دستی حداقل دو صفحه لازم است. فقط روی برگه ارسال می‌شود.", "چاپ دوروی دستی", MessageBoxButton.OK, MessageBoxImage.Information);
+                if (PrintPdfToQueue(selectedPath, request.Layout)) StatusText.Text = "روی برگه به صف چاپ ارسال شد؛ صفحه پشتی برای این سفارش وجود نداشت.";
+                return;
+            }
 
-            IsEnabled = false;
-            StatusText.Text = "در حال ارسال سند به صف چاپ ویندوز…";
-            printDocument.Print();
-            StatusText.Text = $"سفارش چاپ برای «{printDocument.PrinterSettings.PrinterName}» به صف چاپ ویندوز ارسال شد.";
-            MessageBox.Show(this, StatusText.Text, "ارسال به چاپگر انجام شد", MessageBoxButton.OK, MessageBoxImage.Information);
+            var directory = Path.Combine(Path.GetTempPath(), "PrintManager", "PrintJobs");
+            Directory.CreateDirectory(directory);
+            frontPath = Path.Combine(directory, $"duplex-front-{Guid.NewGuid():N}.pdf");
+            backPath = Path.Combine(directory, $"duplex-back-{Guid.NewGuid():N}.pdf");
+            _pdfEditor.ExtractPages(selectedPath, frontPages, frontPath);
+            var orderedBackPages = BackSideOrderCombo.SelectedIndex == 0 ? backPages.Reverse().ToArray() : backPages;
+            _pdfEditor.ExtractPages(selectedPath, orderedBackPages, backPath);
+
+            if (!PrintPdfToQueue(frontPath, request.Layout))
+            {
+                StatusText.Text = "مرحله چاپ روی برگه‌ها لغو شد؛ هیچ پشت برگه‌ای ارسال نشد.";
+                return;
+            }
+
+            var feedMessage = BackSideOrderCombo.SelectedIndex == 0 ? "ترتیب پشت‌ها معکوس تنظیم شده است." : "ترتیب پشت‌ها عادی تنظیم شده است.";
+            var response = MessageBox.Show(this,
+                "مرحله اول به صف چاپ ویندوز ارسال شد. اکنون برگه‌ها را طبق دستورالعمل چاپگر دوباره در سینی قرار دهید. جهت قرارگیری و چرخاندن کاغذ در چاپگرها متفاوت است؛ پیش از ادامه، راهنمای چاپگر را بررسی کنید.\n\n" + feedMessage + "\n\nپس از آماده‌سازی دسته کاغذ، برای چاپ پشت‌ها «بله» را انتخاب کنید.",
+                "آماده‌سازی چاپ پشت برگه‌ها", MessageBoxButton.YesNo, MessageBoxImage.Information);
+            if (response != MessageBoxResult.Yes)
+            {
+                StatusText.Text = "فقط روی برگه‌ها به صف چاپ ارسال شد؛ مرحله پشت‌ها به درخواست کاربر انجام نشد.";
+                return;
+            }
+            if (PrintPdfToQueue(backPath, request.Layout))
+                StatusText.Text = "هر دو مرحله چاپ دوروی دستی به صف چاپ ویندوز ارسال شدند. تطابق پشت و رو را از یک برگ آزمایشی بررسی کنید.";
+            else
+                StatusText.Text = "روی برگه‌ها ارسال شد، اما مرحله چاپ پشت‌ها لغو شد؛ سفارش به‌صورت ناقص در صف قرار دارد.";
         }
         catch (Exception ex)
         {
-            StatusText.Text = "ارسال سفارش به چاپگر ناموفق بود.";
+            StatusText.Text = "ارسال سفارش به چاپگر ناموفق بود یا فقط بخشی از سفارش ارسال شد.";
             MessageBox.Show(this, ex.Message, "خطا در چاپ", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
-            IsEnabled = true;
+            TryDeleteFile(frontPath);
+            TryDeleteFile(backPath);
         }
+    }
+
+    private bool PrintPdfToQueue(string pdfPath, PrintLayoutOptions layout)
+    {
+        using var pdfDocument = PdfDocument.Load(pdfPath);
+        using var printDocument = pdfDocument.CreatePrintDocument();
+        ConfigurePrintDocument(printDocument, layout);
+        using var dialog = new System.Windows.Forms.PrintDialog
+        {
+            Document = printDocument, UseEXDialog = true, AllowPrintToFile = true, AllowSelection = false, AllowSomePages = false
+        };
+        printDocument.PrinterSettings.MinimumPage = 1;
+        printDocument.PrinterSettings.MaximumPage = pdfDocument.PageCount;
+        printDocument.PrinterSettings.PrintRange = System.Drawing.Printing.PrintRange.AllPages;
+        printDocument.PrinterSettings.Copies = checked((short)layout.Copies);
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return false;
+        IsEnabled = false;
+        try
+        {
+            StatusText.Text = $"در حال ارسال مرحله چاپ به صف «{printDocument.PrinterSettings.PrinterName}»…";
+            printDocument.Print();
+            return true;
+        }
+        finally { IsEnabled = true; }
+    }
+
+    private static void TryDeleteFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private PrintJobRequest BuildRequest()
