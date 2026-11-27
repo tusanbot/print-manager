@@ -54,7 +54,8 @@ Not yet implemented:
 - PDF/image preview UI and PDF page rendering.
 - Large-file bounded-memory PDF processing and preservation of advanced PDF structures.
 - Image preview UI and additional image formats (TIFF, GIF, WebP, HEIC).
-- PDF page preview/editing, local print agent, printer discovery and print execution.
+- PDF page preview/editing, dedicated local print agent and web-based printer discovery/job management.
+- Desktop PDF printing through the Windows print dialog, including paper, orientation, margins, copies and a contiguous page range. JPG/PNG batches can be converted to a temporary PDF for printing; source images remain unchanged. Multi-page-per-sheet and actual-size scaling are not yet applied by the desktop print workflow.
 - Web panel, SQLite persistence and job/order management.
 
 ## Requirements
