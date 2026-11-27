@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
+using System.Windows.Input;
 using Microsoft.Win32;
 using PrintManager.Documents.Models;
 using PrintManager.Documents.Pdf;
@@ -19,6 +20,45 @@ public partial class PdfWorkspaceWindow : Window
     {
         InitializeComponent();
         DataContext = _vm;
+    }
+
+    private Point _dragStart;
+    private PageItem? _draggedPage;
+
+    private void PagesGrid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragStart = e.GetPosition(PagesGrid);
+        _draggedPage = (e.OriginalSource as FrameworkElement)?.DataContext as PageItem;
+    }
+
+    private void PagesGrid_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed || _draggedPage is null) return;
+        var position = e.GetPosition(PagesGrid);
+        if (Math.Abs(position.X - _dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(position.Y - _dragStart.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        DragDrop.DoDragDrop(PagesGrid, _draggedPage, DragDropEffects.Move);
+        _draggedPage = null;
+    }
+
+    private void PagesGrid_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(PageItem)) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void PagesGrid_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(typeof(PageItem)) || e.Data.GetData(typeof(PageItem)) is not PageItem dragged) return;
+        var target = (e.OriginalSource as FrameworkElement)?.DataContext as PageItem;
+        if (target is null || ReferenceEquals(target, dragged)) return;
+        var from = _vm.Pages.IndexOf(dragged);
+        var to = _vm.Pages.IndexOf(target);
+        if (from < 0 || to < 0) return;
+        _vm.Pages.Move(from, to);
+        _vm.NormalizePageNumbers();
+        PagesGrid.SelectedItem = dragged;
+        _vm.Status = "صفحه جابه‌جا شد؛ برای ثبت در فایل، «ذخیره ترتیب جدید» را بزنید.";
     }
 
     private async void ImportPdf_Click(object sender, RoutedEventArgs e)
