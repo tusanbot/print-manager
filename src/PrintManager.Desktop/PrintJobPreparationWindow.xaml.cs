@@ -33,7 +33,7 @@ public partial class PrintJobPreparationWindow : Window
             IsEnabled = false;
             StatusText.Text = "در حال خواندن مشخصات PDF…";
             var document = await _inspector.InspectAsync(dialog.FileName);
-            _documentPath = document.FullPath;
+            _documentPath = document.SourcePath;
             _pageCount = document.PageCount;
             PathText.Text = document.FullPath;
             DocumentInfo.Text = $"نام: {document.FileName}    |    تعداد صفحات: {_pageCount:N0}    |    حجم: {document.SizeBytes:N0} بایت";
