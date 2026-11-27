@@ -313,6 +313,7 @@ public partial class PrintJobPreparationWindow : Window
         using var pdfDocument = PdfDocument.Load(pdfPath);
         using var printDocument = new PrintDocument();
         ConfigurePrintDocument(printDocument, layout);
+        var pageSizes = pdfDocument.PageSizes ?? throw new InvalidOperationException("ابعاد صفحات PDF قابل خواندن نیست.");
         var pageIndex = 0;
         printDocument.PrintPage += (_, e) =>
         {
@@ -334,7 +335,7 @@ public partial class PrintJobPreparationWindow : Window
                     (float)(bounds.Top + row * cellHeight),
                     (float)cellWidth,
                     (float)cellHeight);
-                var sourceSize = pdfDocument.PageSizes[pageIndex];
+                var sourceSize = pageSizes[pageIndex];
                 var renderScale = Math.Min(
                     target.Width * e.Graphics.DpiX / sourceSize.Width,
                     target.Height * e.Graphics.DpiY / sourceSize.Height);
