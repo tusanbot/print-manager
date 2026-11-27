@@ -4,7 +4,7 @@ using UglyToad.PdfPig;
 
 namespace PrintManager.Documents.Pdf;
 
-/// <summary>Reads PDF metadata without modifying the source file or loading page content into memory.</summary>
+/// <summary>Reads PDF metadata without modifying the source file or buffering the whole file in memory.</summary>
 public sealed class PdfDocumentInspector
 {
     public async Task<ImportedDocument> InspectAsync(
@@ -21,31 +21,30 @@ public sealed class PdfDocumentInspector
         if (!fileInfo.Exists)
             throw new FileNotFoundException("The PDF file was not found.", fullPath);
 
-        string hash;
-        await using (var stream = new FileStream(
+        await using var stream = new FileStream(
             fullPath,
             FileMode.Open,
             FileAccess.Read,
             FileShare.Read,
             bufferSize: 1024 * 128,
-            options: FileOptions.Asynchronous | FileOptions.SequentialScan))
-        {
-            var hashBytes = await SHA256.HashDataAsync(stream, cancellationToken);
-            hash = Convert.ToHexString(hashBytes);
-        }
+            options: FileOptions.Asynchronous | FileOptions.RandomAccess);
+
+        var hashBytes = await SHA256.HashDataAsync(stream, cancellationToken);
+        var hash = Convert.ToHexString(hashBytes);
 
         cancellationToken.ThrowIfCancellationRequested();
+        stream.Position = 0;
 
-        // PdfPig reads the document structure to obtain its page count. It does not
-        // render all pages into bitmaps or retain a page-image collection in memory.
-        using var document = PdfDocument.Open(fullPath);
+        // Passing a seekable stream avoids PdfPig's path overload, which reads the
+        // entire source file into memory. The caller retains stream lifetime ownership.
+        using var document = PdfDocument.Open(stream);
         var pageCount = document.NumberOfPages;
 
         return new ImportedDocument(
             Guid.NewGuid(),
             fileInfo.Name,
             fullPath,
-            fileInfo.Length,
+            stream.Length,
             hash,
             pageCount,
             DateTimeOffset.UtcNow);
