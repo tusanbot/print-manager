@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../PrintManager.Core/PrintManager.Core.csproj" />
+    <PackageReference Include="PdfPig" Version="0.1.17-alpha-202611230028-4a6b5" />
+  </ItemGroup>
+</Project>
