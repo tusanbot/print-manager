@@ -317,7 +317,9 @@ public partial class PrintJobPreparationWindow : Window
         printDocument.PrintPage += (_, e) =>
         {
             var pagesPerSheet = (int)layout.PagesPerSheet;
-            var columns = (int)Math.Ceiling(Math.Sqrt(pagesPerSheet));
+            var columns = pagesPerSheet == 2 && !printDocument.DefaultPageSettings.Landscape
+                ? 1
+                : (int)Math.Ceiling(Math.Sqrt(pagesPerSheet));
             var rows = (int)Math.Ceiling((double)pagesPerSheet / columns);
             var bounds = e.MarginBounds;
             var cellWidth = (double)bounds.Width / columns;
@@ -327,7 +329,7 @@ public partial class PrintJobPreparationWindow : Window
             {
                 var row = slot / columns;
                 var column = slot % columns;
-                var target = new RectangleF(
+                var target = new System.Drawing.RectangleF(
                     (float)(bounds.Left + column * cellWidth),
                     (float)(bounds.Top + row * cellHeight),
                     (float)cellWidth,
