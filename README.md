@@ -17,26 +17,38 @@ A Windows-first document preparation and print management system with a companio
 - **Web:** React + TypeScript (planned).
 - **Local API/agent:** ASP.NET Core (planned).
 - **Persistence:** SQLite (planned).
-- **Core:** UI-independent .NET libraries for document processing, page selection, layout, print orchestration and calculations.
+- **Core:** UI-independent .NET libraries for domain contracts and page selection.
+- **Documents:** PDF inspection and import metadata; transformations and previews are planned.
 
 ## Repository layout
 
 ```text
 src/
   PrintManager.Core/          Domain contracts and page-selection engine
+  PrintManager.Documents/     PDF inspection and document metadata
   PrintManager.Desktop/       Windows WPF application (planned)
   PrintManager.LocalAgent/    Local print API and orchestration (planned)
   PrintManager.Web/           Web panel (planned)
 tests/
-  PrintManager.Core.Tests/    Automated core tests
+  PrintManager.Core.Tests/    Core and document-engine tests
 docs/
   architecture.md
   page-selection.md
+  pdf-ingestion.md
 ```
 
 ## Development status
 
-Initial foundation: domain model and deterministic page-selection engine. PDF rendering, image processing and physical printer integration are subsequent milestones.
+Implemented:
+- Deterministic page selection with range unions, odd/even filtering and reverse order.
+- Read-only PDF inspection, page counting, SHA-256 source fingerprinting and import metadata.
+- Automated .NET build/test workflow.
+
+Not yet implemented:
+- PDF page rendering, extraction, deletion, reordering, merging and output generation.
+- Image ingestion/numbering and preview UI.
+- WPF desktop, local print agent, printer discovery and print execution.
+- Web panel, SQLite persistence and job/order management.
 
 ## Requirements
 
@@ -46,10 +58,10 @@ Initial foundation: domain model and deterministic page-selection engine. PDF re
 ## Build and test
 
 ```powershell
-dotnet test
+dotnet test PrintManager.sln
 ```
 
-The core page-selection library is designed to be cross-platform-testable; Windows-specific printer integration will be isolated in the desktop/agent projects.
+The core and document-engine libraries are designed to be cross-platform-testable; Windows-specific printer integration will be isolated in the desktop/agent projects.
 
 ## Design principles
 
