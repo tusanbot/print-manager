@@ -7,6 +7,7 @@ public partial class MainWindow : Window
  private readonly MainViewModel _viewModel = new();
  public MainWindow() { InitializeComponent(); DataContext = _viewModel; }
  private void OpenPdfWorkspace_Click(object sender, RoutedEventArgs e) => new PdfWorkspaceWindow { Owner = this }.ShowDialog();
+ private void OpenPrintPreparation_Click(object sender, RoutedEventArgs e) => new PrintJobPreparationWindow { Owner = this }.ShowDialog();
  private async void ImportImages_Click(object sender, RoutedEventArgs e)
  {
   var dialog = new OpenFileDialog { Title = "انتخاب تصاویر", Filter = "تصاویر پشتیبانی‌شده|*.jpg;*.jpeg;*.png|JPEG|*.jpg;*.jpeg|PNG|*.png", Multiselect = true, CheckFileExists = true };
