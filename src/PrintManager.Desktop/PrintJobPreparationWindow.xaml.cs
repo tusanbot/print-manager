@@ -39,6 +39,8 @@ public partial class PrintJobPreparationWindow : Window
             var document = await _inspector.InspectAsync(dialog.FileName);
             _documentPath = document.SourcePath;
             _pageCount = document.PageCount;
+            FromPageText.Text = "1";
+            ToPageText.Text = _pageCount.ToString(CultureInfo.InvariantCulture);
             PathText.Text = document.SourcePath;
             DocumentInfo.Text = $"نام: {document.FileName}    |    تعداد صفحات: {_pageCount:N0}    |    حجم: {document.SizeBytes:N0} بایت";
             StatusText.Text = "سند خوانده شد. تنظیمات را بررسی و سفارش را چاپ کنید.";
@@ -47,6 +49,8 @@ public partial class PrintJobPreparationWindow : Window
         {
             _documentPath = null;
             _pageCount = 0;
+            FromPageText.Text = "1";
+            ToPageText.Text = "1";
             PathText.Text = string.Empty;
             DocumentInfo.Text = string.Empty;
             StatusText.Text = "خواندن سند ناموفق بود.";
