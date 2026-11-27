@@ -24,7 +24,7 @@ The numbering overlay is rasterized by SkiaSharp before embedding. This avoids r
 - Source files are fingerprint-checked before conversion and are never modified.
 - The output must be a new .pdf path; existing files and source paths are never overwritten.
 - The PDF is written to a temporary file and moved into place only after a successful save.
-- The converter decodes and numbers one image at a time. It does not build an in-memory list of all decoded bitmaps.
+- The converter decodes and numbers one image at a time. It does not build an in-memory list of all decoded bitmaps. PDFsharp still retains the assembled PDF object model and embedded image data until save, so very large batches may consume substantial memory.
 
 ## Dependencies and licensing
 
