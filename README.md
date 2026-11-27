@@ -77,3 +77,8 @@ The desktop project targets Windows WPF. The GitHub Actions workflow builds the 
 3. Keep document processing separate from UI and printer drivers.
 4. Treat a physical sheet, a printed side (impression), and a logical document page as distinct quantities.
 5. Do not claim a page was physically printed unless the operating system/driver provides sufficient status evidence.
+
+
+## Windows PDF workspace
+
+The desktop app now includes a PDF page workspace for importing multiple PDFs, viewing page counts and dimensions, selecting pages, extracting/removing pages to new files, and saving a reordered sequence. See [PDF workspace documentation](docs/pdf-workspace.md). Page thumbnails and drag-and-drop are not implemented yet.
