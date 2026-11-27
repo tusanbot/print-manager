@@ -8,7 +8,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrintManager.Core.Tests", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrintManager.Documents", "src\PrintManager.Documents\PrintManager.Documents.csproj", "{C8D77F66-4F27-4C08-A05A-1C5D5D5F8003}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrintManager.Documents.Tests", "tests\PrintManager.Core.Tests\PrintManager.Documents.Tests.csproj", "{D9E88A77-5038-4D19-B16B-2D6E6E6A9004}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PrintManager.Documents.Tests", "tests\PrintManager.Documents.Tests\PrintManager.Documents.Tests.csproj", "{D9E88A77-5038-4D19-B16B-2D6E6E6A9004}"
 EndProject
 Global
     GlobalSection(SolutionConfigurationPlatforms) = preSolution
