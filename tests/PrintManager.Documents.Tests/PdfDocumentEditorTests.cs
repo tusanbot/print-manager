@@ -1,3 +1,4 @@
+using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PrintManager.Documents.Pdf;
 using Xunit;
@@ -24,6 +25,7 @@ public sealed class PdfDocumentEditorTests : IDisposable
         _editor.ExtractPages(source, new[] { 4, 2 }, output);
 
         Assert.Equal(2, GetPageCount(output));
+        Assert.Equal(new[] { 400d, 200d }, GetPageWidths(output));
         Assert.Equal(originalBytes, File.ReadAllBytes(source));
     }
 
@@ -105,7 +107,11 @@ public sealed class PdfDocumentEditorTests : IDisposable
         var path = Path.Combine(_directory, name);
         using var document = new PdfDocument();
         for (var i = 0; i < pageCount; i++)
-            document.AddPage();
+        {
+            var page = document.AddPage();
+            page.Width = XUnit.FromPoint((i + 1) * 100);
+            page.Height = XUnit.FromPoint(500);
+        }
         document.Save(path);
         return path;
     }
@@ -114,6 +120,14 @@ public sealed class PdfDocumentEditorTests : IDisposable
     {
         using var document = UglyToad.PdfPig.PdfDocument.Open(path);
         return document.NumberOfPages;
+    }
+
+    private static double[] GetPageWidths(string path)
+    {
+        using var document = UglyToad.PdfPig.PdfDocument.Open(path);
+        return Enumerable.Range(1, document.NumberOfPages)
+            .Select(pageNumber => document.GetPage(pageNumber).Width)
+            .ToArray();
     }
 
     public void Dispose()
