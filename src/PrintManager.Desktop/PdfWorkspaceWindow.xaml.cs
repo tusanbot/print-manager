@@ -3,11 +3,14 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media.Imaging;
+using System.IO;
+using PdfiumViewer;
+using PdfPigDocument = UglyToad.PdfPig.PdfDocument;
 using Microsoft.Win32;
 using PrintManager.Documents.Models;
 using PrintManager.Documents.Pdf;
 using PrintManager.Core.PageSelection;
-using UglyToad.PdfPig;
 
 namespace PrintManager.Desktop;
 
@@ -25,6 +28,43 @@ public partial class PdfWorkspaceWindow : Window
 
     private Point _dragStart;
     private PageItem? _draggedPage;
+
+    private void PagesGrid_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (PagesGrid.SelectedItem is not PageItem page || _vm.SelectedDocument is null)
+        {
+            _vm.PreviewImage = null;
+            return;
+        }
+
+        try
+        {
+            using var pdf = PdfiumViewer.PdfDocument.Load(_vm.SelectedDocument.Document.SourcePath);
+            var size = pdf.PageSizes[page.SourcePageNumber - 1];
+            const int maxWidth = 260;
+            const int maxHeight = 340;
+            var scale = Math.Min((double)maxWidth / size.Width, (double)maxHeight / size.Height);
+            var width = Math.Max(1, (int)Math.Round(size.Width * scale));
+            var height = Math.Max(1, (int)Math.Round(size.Height * scale));
+            using var rendered = pdf.Render(page.SourcePageNumber - 1, width, height, 96f, 96f, false);
+            using var stream = new MemoryStream();
+            rendered.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+            stream.Position = 0;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            _vm.PreviewImage = bitmap;
+            _vm.Status = $"پیش‌نمایش صفحه {page.SourcePageNumber} بارگذاری شد.";
+        }
+        catch (Exception ex)
+        {
+            _vm.PreviewImage = null;
+            _vm.Status = $"پیش‌نمایش این صفحه در دسترس نیست: {ex.Message}";
+        }
+    }
 
     private void PagesGrid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -198,7 +238,7 @@ public partial class PdfWorkspaceWindow : Window
         private PdfDocumentItem? _selectedDocument;
         public ObservableCollection<PdfDocumentItem> Documents { get; } = [];
         public ObservableCollection<PageItem> Pages { get; } = [];
-        private string _status = "برای شروع، فایل‌های PDF را وارد کنید.";
+        private string _status = "برای شروع، فایل‌های PDF را وارد کنید.";\n        private System.Windows.Media.ImageSource? _previewImage;\n        public System.Windows.Media.ImageSource? PreviewImage { get => _previewImage; set { _previewImage = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreviewImage))); } }
         public string Status { get => _status; set { _status = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status))); } }
         public PdfDocumentItem? SelectedDocument
         {
@@ -211,7 +251,7 @@ public partial class PdfWorkspaceWindow : Window
         {
             Pages.Clear();
             if (_selectedDocument is null) return;
-            using var pdf = PdfDocument.Open(_selectedDocument.Document.SourcePath);
+            using var pdf = PdfPigDocument.Open(_selectedDocument.Document.SourcePath);
             for (var i = 1; i <= pdf.NumberOfPages; i++)
             {
                 var page = pdf.GetPage(i);
