@@ -130,11 +130,11 @@ public sealed class ImagePdfConverter
         var margin = (float)(options.MarginPoints / PointsPerPixelAt96Dpi);
         var padding = Math.Max(4f, textPaint.TextSize * 0.25f);
         var x = options.Placement is ImageNumberPlacement.TopRight or ImageNumberPlacement.BottomRight
-            ? bitmap.Width - margin - textWidth
-            : margin;
+            ? bitmap.Width - margin - padding - textWidth
+            : margin + padding;
         var baseline = options.Placement is ImageNumberPlacement.TopLeft or ImageNumberPlacement.TopRight
-            ? margin + textPaint.TextSize
-            : bitmap.Height - margin;
+            ? margin + padding + textPaint.TextSize
+            : bitmap.Height - margin - padding;
 
         if (x < padding || baseline - textPaint.TextSize < padding ||
             x + textWidth + padding > bitmap.Width || baseline + padding > bitmap.Height)
