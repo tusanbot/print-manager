@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Drawing.Printing;
 using System.Windows;
 using Microsoft.Win32;
+using PdfiumViewer;
 using PrintManager.Core.Printing;
 using PrintManager.Documents.Pdf;
 
@@ -37,7 +39,7 @@ public partial class PrintJobPreparationWindow : Window
             _pageCount = document.PageCount;
             PathText.Text = document.SourcePath;
             DocumentInfo.Text = $"نام: {document.FileName}    |    تعداد صفحات: {_pageCount:N0}    |    حجم: {document.SizeBytes:N0} بایت";
-            StatusText.Text = "سند خوانده شد. تنظیمات را بررسی و سفارش را اعتبارسنجی کنید.";
+            StatusText.Text = "سند خوانده شد. تنظیمات را بررسی و سفارش را چاپ کنید.";
         }
         catch (Exception ex)
         {
@@ -56,61 +58,12 @@ public partial class PrintJobPreparationWindow : Window
 
     private void Validate_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(_documentPath))
-        {
-            MessageBox.Show(this, "ابتدا یک فایل PDF انتخاب کنید.", "سندی انتخاب نشده", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
         try
         {
-            var layout = new PrintLayoutOptions
-            {
-                PaperSize = PaperCombo.SelectedIndex switch
-                {
-                    0 => PaperSize.A4,
-                    1 => PaperSize.Letter,
-                    2 => PaperSize.Legal,
-                    _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
-                },
-                Orientation = OrientationCombo.SelectedIndex switch
-                {
-                    0 => PageOrientation.Portrait,
-                    1 => PageOrientation.Landscape,
-                    _ => throw new InvalidOperationException("جهت صفحه معتبر نیست.")
-                },
-                ScaleMode = ScaleCombo.SelectedIndex switch
-                {
-                    0 => PageScaleMode.Fit,
-                    1 => PageScaleMode.ActualSize,
-                    _ => throw new InvalidOperationException("مقیاس چاپ معتبر نیست.")
-                },
-                PagesPerSheet = PagesPerSheetCombo.SelectedIndex switch
-                {
-                    0 => PagesPerSheet.One,
-                    1 => PagesPerSheet.Two,
-                    2 => PagesPerSheet.Four,
-                    3 => PagesPerSheet.Six,
-                    4 => PagesPerSheet.Nine,
-                    5 => PagesPerSheet.Sixteen,
-                    _ => throw new InvalidOperationException("تعداد صفحات در هر برگ معتبر نیست.")
-                },
-                Copies = ReadInt(CopiesText.Text, "تعداد نسخه"),
-                MarginTopMm = ReadDouble(TopMarginText.Text, "حاشیه بالا"),
-                MarginRightMm = ReadDouble(RightMarginText.Text, "حاشیه راست"),
-                MarginBottomMm = ReadDouble(BottomMarginText.Text, "حاشیه پایین"),
-                MarginLeftMm = ReadDouble(LeftMarginText.Text, "حاشیه چپ")
-            };
-
-            var request = new PrintJobRequest
-            {
-                DocumentPath = _documentPath,
-                DocumentPageCount = _pageCount,
-                Layout = layout
-            };
+            var request = BuildRequest();
             var pages = request.Validate();
-            StatusText.Text = $"اعتبارسنجی موفق: {pages.Count} صفحه، {layout.Copies} نسخه، کاغذ {layout.PaperSize}، {layout.PagesPerSheet} صفحه در هر برگ. ارسال به چاپگر هنوز انجام نشده است.";
-            MessageBox.Show(this, StatusText.Text, "سفارش چاپ آماده است", MessageBoxButton.OK, MessageBoxImage.Information);
+            StatusText.Text = $"اعتبارسنجی موفق: {pages.Count} صفحه، {request.Layout.Copies} نسخه، کاغذ {request.Layout.PaperSize}.";
+            MessageBox.Show(this, StatusText.Text, "سفارش چاپ معتبر است", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
@@ -118,6 +71,130 @@ public partial class PrintJobPreparationWindow : Window
             MessageBox.Show(this, ex.Message, "خطا در اعتبارسنجی سفارش", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
+
+    private void Print_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var request = BuildRequest();
+            request.Validate();
+            EnsureSupportedLayout(request.Layout);
+
+            using var pdfDocument = PdfDocument.Load(request.DocumentPath);
+            using var printDocument = pdfDocument.CreatePrintDocument();
+            ConfigurePrintDocument(printDocument, request.Layout);
+
+            using var dialog = new System.Windows.Forms.PrintDialog
+            {
+                Document = printDocument,
+                UseEXDialog = true,
+                AllowPrintToFile = true,
+                AllowSelection = false,
+                AllowSomePages = false
+            };
+
+            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+            {
+                StatusText.Text = "چاپ لغو شد؛ سند تغییری نکرده است.";
+                return;
+            }
+
+            IsEnabled = false;
+            StatusText.Text = "در حال ارسال سند به صف چاپ ویندوز…";
+            printDocument.Print();
+            StatusText.Text = $"سفارش چاپ برای «{printDocument.PrinterSettings.PrinterName}» به صف چاپ ویندوز ارسال شد.";
+            MessageBox.Show(this, StatusText.Text, "ارسال به چاپگر انجام شد", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ارسال سفارش به چاپگر ناموفق بود.";
+            MessageBox.Show(this, ex.Message, "خطا در چاپ", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+    }
+
+    private PrintJobRequest BuildRequest()
+    {
+        if (string.IsNullOrWhiteSpace(_documentPath))
+            throw new InvalidOperationException("ابتدا یک فایل PDF انتخاب کنید.");
+
+        var layout = new PrintLayoutOptions
+        {
+            PaperSize = PaperCombo.SelectedIndex switch
+            {
+                0 => PrintManager.Core.Printing.PaperSize.A4,
+                1 => PrintManager.Core.Printing.PaperSize.Letter,
+                2 => PrintManager.Core.Printing.PaperSize.Legal,
+                _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
+            },
+            Orientation = OrientationCombo.SelectedIndex switch
+            {
+                0 => PageOrientation.Portrait,
+                1 => PageOrientation.Landscape,
+                _ => throw new InvalidOperationException("جهت صفحه معتبر نیست.")
+            },
+            ScaleMode = ScaleCombo.SelectedIndex switch
+            {
+                0 => PageScaleMode.Fit,
+                1 => PageScaleMode.ActualSize,
+                _ => throw new InvalidOperationException("مقیاس چاپ معتبر نیست.")
+            },
+            PagesPerSheet = PagesPerSheetCombo.SelectedIndex switch
+            {
+                0 => PrintManager.Core.Printing.PagesPerSheet.One,
+                1 => PrintManager.Core.Printing.PagesPerSheet.Two,
+                2 => PrintManager.Core.Printing.PagesPerSheet.Four,
+                3 => PrintManager.Core.Printing.PagesPerSheet.Six,
+                4 => PrintManager.Core.Printing.PagesPerSheet.Nine,
+                5 => PrintManager.Core.Printing.PagesPerSheet.Sixteen,
+                _ => throw new InvalidOperationException("تعداد صفحات در هر برگ معتبر نیست.")
+            },
+            Copies = ReadInt(CopiesText.Text, "تعداد نسخه"),
+            MarginTopMm = ReadDouble(TopMarginText.Text, "حاشیه بالا"),
+            MarginRightMm = ReadDouble(RightMarginText.Text, "حاشیه راست"),
+            MarginBottomMm = ReadDouble(BottomMarginText.Text, "حاشیه پایین"),
+            MarginLeftMm = ReadDouble(LeftMarginText.Text, "حاشیه چپ")
+        };
+
+        return new PrintJobRequest
+        {
+            DocumentPath = _documentPath,
+            DocumentPageCount = _pageCount,
+            Layout = layout
+        };
+    }
+
+    private static void EnsureSupportedLayout(PrintLayoutOptions layout)
+    {
+        if (layout.PagesPerSheet != PrintManager.Core.Printing.PagesPerSheet.One)
+            throw new NotSupportedException("چاپ چندصفحه‌ای در هر برگ هنوز پشتیبانی نمی‌شود. گزینهٔ «۱ صفحه در هر برگ» را انتخاب کنید.");
+        if (layout.ScaleMode != PageScaleMode.Fit)
+            throw new NotSupportedException("چاپ در اندازهٔ واقعی هنوز پشتیبانی نمی‌شود. گزینهٔ «جای‌گیری در صفحه» را انتخاب کنید.");
+    }
+
+    private static void ConfigurePrintDocument(PrintDocument document, PrintLayoutOptions layout)
+    {
+        document.PrinterSettings.Copies = checked((short)layout.Copies);
+        document.DefaultPageSettings.Landscape = layout.Orientation == PageOrientation.Landscape;
+        document.DefaultPageSettings.PaperSize = layout.PaperSize switch
+        {
+            PrintManager.Core.Printing.PaperSize.A4 => new System.Drawing.Printing.PaperSize("A4", 827, 1169),
+            PrintManager.Core.Printing.PaperSize.Letter => new System.Drawing.Printing.PaperSize("Letter", 850, 1100),
+            PrintManager.Core.Printing.PaperSize.Legal => new System.Drawing.Printing.PaperSize("Legal", 850, 1400),
+            _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
+        };
+        document.DefaultPageSettings.Margins = new Margins(
+            MmToHundredthsOfInch(layout.MarginLeftMm),
+            MmToHundredthsOfInch(layout.MarginRightMm),
+            MmToHundredthsOfInch(layout.MarginTopMm),
+            MmToHundredthsOfInch(layout.MarginBottomMm));
+    }
+
+    private static int MmToHundredthsOfInch(double millimetres) =>
+        checked((int)Math.Round(millimetres / 25.4 * 100, MidpointRounding.AwayFromZero));
 
     private static int ReadInt(string text, string field)
     {
