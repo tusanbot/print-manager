@@ -1,4 +1,5 @@
 using PrintManager.Core.PageSelection;
+using Xunit;
 
 namespace PrintManager.Core.Tests;
 
@@ -31,7 +32,7 @@ public sealed class PageSelectionEngineTests
             Parity = PageParity.Odd
         });
 
-        Assert.Equal(Enumerable.Range(5, 95).Where(p => p % 2 == 1), result);
+        Assert.Equal(Enumerable.Range(5, 96).Where(p => p % 2 == 1), result);
     }
 
     [Fact]
