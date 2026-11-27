@@ -111,7 +111,7 @@ public partial class PrintJobPreparationWindow : Window
             }
 
             var fromPage = request.SelectedPages!.First();
-            var toPage = request.SelectedPages.Last();
+            var toPage = request.SelectedPages!.Last();
             if (fromPage < 1 || toPage < fromPage || toPage > _pageCount)
                 throw new InvalidOperationException("محدوده صفحات انتخاب‌شده معتبر نیست.");
 
