@@ -36,6 +36,7 @@ docs/
   architecture.md
   page-selection.md
   pdf-ingestion.md
+  pdf-page-operations.md
 ```
 
 ## Development status
@@ -43,10 +44,12 @@ docs/
 Implemented:
 - Deterministic page selection with range unions, odd/even filtering and reverse order.
 - Read-only PDF inspection, page counting, SHA-256 source fingerprinting and import metadata.
+- Non-destructive PDF page extraction, removal, reordering and merging.
 - Automated .NET build/test workflow.
 
 Not yet implemented:
-- PDF page rendering, extraction, deletion, reordering, merging and output generation.
+- PDF page rendering and preview generation.
+- Large-file bounded-memory PDF processing and preservation of advanced PDF structures.
 - Image ingestion/numbering and preview UI.
 - WPF desktop, local print agent, printer discovery and print execution.
 - Web panel, SQLite persistence and job/order management.
