@@ -155,9 +155,8 @@ public partial class PrintJobPreparationWindow : Window
             using var pdf = PdfDocument.Load(selectedPath);
             if (pdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
 
-            using var sourcePdf = PdfDocument.Load(selectedPath);
-            if (sourcePdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
-            var firstPageSize = sourcePdf.PageSizes[0];
+            if (pdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
+            var firstPageSize = pdf.PageSizes[0];
             var sheetLayout = PrintSheetLayoutCalculator.Calculate(request.Layout, firstPageSize.Width, firstPageSize.Height);
             const int previewWidth = 840;
             const int outerPadding = 24;
@@ -187,13 +186,14 @@ public partial class PrintJobPreparationWindow : Window
 
                 for (var slot = 0; slot < perSheet && slot < pdf.PageCount; slot++)
                 {
-                    var cellLayout = sheetLayout.Cells[slot];
+                    var sourceSize = pdf.PageSizes[slot];
+                    var pageLayout = PrintSheetLayoutCalculator.Calculate(request.Layout, sourceSize.Width, sourceSize.Height);
+                    var cellLayout = pageLayout.Cells[slot];
                     var cell = new System.Drawing.RectangleF(
                         contentRect.Left + (float)(cellLayout.LeftMm - sheetLayout.ContentLeftMm) * (float)pixelsPerMm,
                         contentRect.Top + (float)(cellLayout.TopMm - sheetLayout.ContentTopMm) * (float)pixelsPerMm,
                         (float)cellLayout.WidthMm * (float)pixelsPerMm,
                         (float)cellLayout.HeightMm * (float)pixelsPerMm);
-                    var sourceSize = pdf.PageSizes[slot];
                     var drawWidth = cellLayout.RenderedWidthMm * pixelsPerMm;
                     var drawHeight = cellLayout.RenderedHeightMm * pixelsPerMm;
                     var drawScale = drawWidth / sourceSize.Width;
