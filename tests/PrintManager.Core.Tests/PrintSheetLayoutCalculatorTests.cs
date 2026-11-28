@@ -23,6 +23,18 @@ public sealed class PrintSheetLayoutCalculatorTests
         Assert.Equal(297d, layout.PaperHeightMm);
     }
 
+    [Theory]
+    [InlineData(PaperSize.A4, 210d, 297d)]
+    [InlineData(PaperSize.Letter, 215.9d, 279.4d)]
+    [InlineData(PaperSize.Legal, 215.9d, 355.6d)]
+    public void UsesConfiguredPaperSize(PaperSize paperSize, double width, double height)
+    {
+        var layout = PrintSheetLayoutCalculator.Calculate(new PrintLayoutOptions { PaperSize = paperSize }, 100, 100);
+
+        Assert.Equal(width, layout.PaperWidthMm);
+        Assert.Equal(height, layout.PaperHeightMm);
+    }
+
     [Fact]
     public void SwapsPaperDimensionsForLandscapeAndHonorsMargins()
     {
@@ -86,6 +98,17 @@ public sealed class PrintSheetLayoutCalculatorTests
     public void RejectsInvalidPageDimensions(double width, double height)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => PrintSheetLayoutCalculator.Calculate(new PrintLayoutOptions(), width, height));
+    }
+
+    [Theory]
+    [InlineData(-0.1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    [InlineData(100.1)]
+    public void RejectsInvalidMargins(double margin)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => PrintSheetLayoutCalculator.Calculate(
+            new PrintLayoutOptions { MarginLeftMm = margin }, 595, 842));
     }
 
     [Fact]
