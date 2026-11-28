@@ -141,6 +141,117 @@ public partial class PrintJobPreparationWindow : Window
         }
     }
 
+
+    private void PreviewPrintLayout_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var request = BuildRequest();
+            request.Validate();
+            if (ManualDuplexCheck.IsChecked == true && request.Layout.PagesPerSheet != PrintManager.Core.Printing.PagesPerSheet.One)
+                throw new NotSupportedException("پیش‌نمایش چاپ دوروی دستی فقط با ۱ صفحه در هر برگ پشتیبانی می‌شود.");
+
+            var selectedPath = CreateSelectedPdf(request.SelectedPages!);
+            using var pdf = PdfDocument.Load(selectedPath);
+            if (pdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
+
+            var paper = request.Layout.PaperSize switch
+            {
+                PrintManager.Core.Printing.PaperSize.A4 => (Width: 210d, Height: 297d),
+                PrintManager.Core.Printing.PaperSize.Letter => (Width: 215.9d, Height: 279.4d),
+                PrintManager.Core.Printing.PaperSize.Legal => (Width: 215.9d, Height: 355.6d),
+                _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
+            };
+            var paperWidthMm = request.Layout.Orientation == PageOrientation.Landscape ? paper.Height : paper.Width;
+            var paperHeightMm = request.Layout.Orientation == PageOrientation.Landscape ? paper.Width : paper.Height;
+            const int previewWidth = 840;
+            const int outerPadding = 24;
+            var previewHeight = Math.Max(1, (int)Math.Round(previewWidth * paperHeightMm / paperWidthMm));
+            var pixelsPerMm = (double)previewWidth / paperWidthMm;
+            var marginLeft = request.Layout.MarginLeftMm * pixelsPerMm;
+            var marginRight = request.Layout.MarginRightMm * pixelsPerMm;
+            var marginTop = request.Layout.MarginTopMm * pixelsPerMm;
+            var marginBottom = request.Layout.MarginBottomMm * pixelsPerMm;
+            var contentWidth = previewWidth - marginLeft - marginRight;
+            var contentHeight = previewHeight - marginTop - marginBottom;
+            if (contentWidth <= 0 || contentHeight <= 0)
+                throw new InvalidOperationException("حاشیه‌های انتخاب‌شده تمام فضای کاغذ را می‌پوشانند.");
+
+            var perSheet = (int)request.Layout.PagesPerSheet;
+            var columns = perSheet == 2 && request.Layout.Orientation == PageOrientation.Portrait
+                ? 1
+                : (int)Math.Ceiling(Math.Sqrt(perSheet));
+            var rows = (int)Math.Ceiling((double)perSheet / columns);
+            var cellWidth = contentWidth / columns;
+            var cellHeight = contentHeight / rows;
+            using var sheet = new System.Drawing.Bitmap(previewWidth + outerPadding * 2, previewHeight + outerPadding * 2);
+            using (var graphics = System.Drawing.Graphics.FromImage(sheet))
+            {
+                graphics.Clear(System.Drawing.Color.FromArgb(232, 237, 244));
+                var pageRect = new System.Drawing.Rectangle(outerPadding, outerPadding, previewWidth, previewHeight);
+                graphics.FillRectangle(System.Drawing.Brushes.White, pageRect);
+                graphics.DrawRectangle(System.Drawing.Pens.Gray, pageRect);
+                var contentRect = new System.Drawing.RectangleF(
+                    outerPadding + (float)marginLeft,
+                    outerPadding + (float)marginTop,
+                    (float)contentWidth,
+                    (float)contentHeight);
+                using var marginPen = new System.Drawing.Pen(System.Drawing.Color.DarkOrange, 2) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash };
+                graphics.DrawRectangle(marginPen, contentRect.X, contentRect.Y, contentRect.Width, contentRect.Height);
+
+                for (var slot = 0; slot < perSheet && slot < pdf.PageCount; slot++)
+                {
+                    var row = slot / columns;
+                    var column = slot % columns;
+                    var cell = new System.Drawing.RectangleF(
+                        contentRect.Left + (float)(column * cellWidth),
+                        contentRect.Top + (float)(row * cellHeight),
+                        (float)cellWidth,
+                        (float)cellHeight);
+                    var sourceSize = pdf.PageSizes[slot];
+                    var fitScale = Math.Min(cell.Width / sourceSize.Width, cell.Height / sourceSize.Height);
+                    var drawScale = request.Layout.ScaleMode == PageScaleMode.ActualSize
+                        ? pixelsPerMm * 25.4d / 72d
+                        : fitScale;
+                    var drawWidth = sourceSize.Width * drawScale;
+                    var drawHeight = sourceSize.Height * drawScale;
+                    if (drawWidth > cell.Width || drawHeight > cell.Height)
+                        throw new InvalidOperationException($"صفحه {slot + 1} در حالت انتخاب‌شده داخل سلول پیش‌نمایش جا نمی‌شود. از حالت جای‌گیری یا کاغذ بزرگ‌تر/تعداد صفحات کمتر در هر برگ استفاده کنید.");
+
+                    var renderWidth = Math.Clamp((int)Math.Ceiling(sourceSize.Width * drawScale), 1, 4000);
+                    var renderHeight = Math.Clamp((int)Math.Ceiling(sourceSize.Height * drawScale), 1, 4000);
+                    using var pageImage = pdf.Render(slot, renderWidth, renderHeight, 96f, 96f, false);
+                    var destination = new System.Drawing.RectangleF(
+                        cell.Left + (cell.Width - (float)drawWidth) / 2,
+                        cell.Top + (cell.Height - (float)drawHeight) / 2,
+                        (float)drawWidth,
+                        (float)drawHeight);
+                    graphics.DrawImage(pageImage, destination);
+                    graphics.DrawRectangle(System.Drawing.Pens.LightGray, destination.X, destination.Y, destination.Width, destination.Height);
+                }
+            }
+
+            using var stream = new MemoryStream();
+            sheet.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+            stream.Position = 0;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            PagePreviewImage.Source = bitmap;
+            var shown = Math.Min(perSheet, pdf.PageCount);
+            PreviewPageLabel.Text = $"پیش‌نمایش برگ اول | {shown} صفحه از {pdf.PageCount} صفحه | خط‌چین نارنجی: محدوده حاشیه‌ها";
+            StatusText.Text = "پیش‌نمایش چیدمان برگ اول آماده شد. محدوده غیرقابل‌چاپ فیزیکی چاپگر در این پیش‌نمایش لحاظ نشده است.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "ساخت پیش‌نمایش چیدمان چاپ ناموفق بود.";
+            MessageBox.Show(this, ex.Message, "خطا در پیش‌نمایش چاپ", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void MovePreviewPageUp_Click(object sender, RoutedEventArgs e) => MovePreviewPage(-1);
     private void MovePreviewPageDown_Click(object sender, RoutedEventArgs e) => MovePreviewPage(1);
 
