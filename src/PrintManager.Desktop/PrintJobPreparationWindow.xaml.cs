@@ -154,8 +154,6 @@ public partial class PrintJobPreparationWindow : Window
             var selectedPath = CreateSelectedPdf(request.SelectedPages!);
             using var pdf = PdfDocument.Load(selectedPath);
             if (pdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
-
-            if (pdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
             var firstPageSize = pdf.PageSizes[0];
             var sheetLayout = PrintSheetLayoutCalculator.Calculate(request.Layout, firstPageSize.Width, firstPageSize.Height);
             const int previewWidth = 840;
