@@ -18,7 +18,7 @@ A Windows-first document preparation and print management system with a companio
 - **Local API/agent:** ASP.NET Core (planned).
 - **Persistence:** SQLite (planned).
 - **Core:** UI-independent .NET libraries for domain contracts and page selection.
-- **Documents:** PDF inspection, import metadata and non-destructive page transformations; previews are planned.
+- **Documents:** PDF inspection, import metadata, non-destructive page transformations and page rendering for desktop previews.
 
 ## Repository layout
 
@@ -48,15 +48,14 @@ Implemented:
 - Non-destructive PDF page extraction, removal, reordering and merging.
 - JPEG/PNG batch import, dimensions and SHA-256 metadata, deterministic image reordering, configurable page numbering and image-to-PDF conversion.
 - Initial Windows WPF image preparation UI: batch import, selected-image preview, reorder/remove, configurable numbering and PDF export.
+- Desktop print preparation for PDF and imported images, page preview/reordering/selection, first-sheet layout preview, paper/orientation/margins/scaling/copies/N-up controls, and guided manual duplex.
+- Windows printer selection, driver-advertised paper-size and printable-area validation, and spooler submission with explicit non-physical-confirmation messaging.
 - Automated .NET build/test workflow.
 
 Not yet implemented:
-- PDF/image preview UI and PDF page rendering.
 - Large-file bounded-memory PDF processing and preservation of advanced PDF structures.
-- Image preview UI and additional image formats (TIFF, GIF, WebP, HEIC).
-- PDF page preview/editing, dedicated local print agent and web-based printer discovery/job management.
-- Desktop PDF/image printing through the Windows print dialog, including paper, orientation, margins, copies, page preview, page reordering, non-contiguous page selection (for example `1,3,5-7`), odd/even filtering, multi-page-per-sheet imposition (2, 4, 6, 9 or 16 logical pages per physical sheet), and guided manual duplex printing. N-up printing renders each selected PDF page into a fit-preserving cell on a physical sheet. Manual duplex submits front and back sides in separate print passes with configurable back-side sequence and a re-feed prompt; manual duplex is currently limited to one logical page per sheet to avoid ambiguous side pairing. Printer-specific paper re-feed orientation must be verified by the operator, preferably with a test sheet. Source PDFs and images remain unchanged. Actual-size scaling preserves PDF physical dimensions (PDF points converted to printer hundredths-of-an-inch); a page that cannot fit inside its assigned printable cell is rejected rather than clipped. After printer selection, the desktop app checks the driver's advertised paper-size list for the requested dimensions and rejects unsupported paper sizes or invalid printable areas before submission. The Windows print dialog selects the target printer and the app submits a spooler job; successful submission is not proof of physical output.
-- Web panel, SQLite persistence and job/order management.
+- Additional image formats beyond JPEG/PNG (TIFF, GIF, WebP, HEIC) and a dedicated image workspace.
+- Web panel, local print agent, SQLite persistence, printer discovery and centralized job/order management.
 
 ## Requirements
 
