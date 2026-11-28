@@ -112,9 +112,15 @@ public sealed class PrintSheetLayoutCalculatorTests
     }
 
     [Fact]
-    public void RejectsMarginsThatConsumeWholeContentArea()
+    public void MaximumAllowedSideMarginsLeaveTenMillimetresOnA4()
     {
-        Assert.Throws<ArgumentException>(() => PrintSheetLayoutCalculator.Calculate(
-            new PrintLayoutOptions { MarginLeftMm = 100, MarginRightMm = 100 }, 595, 842));
+        var layout = PrintSheetLayoutCalculator.Calculate(new PrintLayoutOptions
+        {
+            MarginLeftMm = 100,
+            MarginRightMm = 100
+        }, 595, 842);
+
+        Assert.Equal(10d, layout.ContentWidthMm);
+        Assert.Equal(100d, layout.Cells[0].LeftMm);
     }
 }
