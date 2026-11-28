@@ -384,6 +384,7 @@ public partial class PrintJobPreparationWindow : Window
         printDocument.PrinterSettings.PrintRange = System.Drawing.Printing.PrintRange.AllPages;
         printDocument.PrinterSettings.Copies = checked((short)layout.Copies);
         if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK) return false;
+        ConfigureSelectedPrinterSettings(printDocument, layout);
         IsEnabled = false;
         try
         {
@@ -457,13 +458,61 @@ public partial class PrintJobPreparationWindow : Window
     private static void ConfigurePrintDocument(PrintDocument document, PrintLayoutOptions layout)
     {
         document.DefaultPageSettings.Landscape = layout.Orientation == PageOrientation.Landscape;
-        document.DefaultPageSettings.PaperSize = layout.PaperSize switch
+        document.DefaultPageSettings.PaperSize = CreateRequestedPaperSize(layout.PaperSize);
+        ApplyMargins(document, layout);
+    }
+
+    private static void ConfigureSelectedPrinterSettings(PrintDocument document, PrintLayoutOptions layout)
+    {
+        var requested = CreateRequestedPaperSize(layout.PaperSize);
+        System.Drawing.Printing.PaperSize? supported = null;
+        foreach (System.Drawing.Printing.PaperSize candidate in document.PrinterSettings.PaperSizes)
+        {
+            var sameDimensions =
+                Math.Abs(candidate.Width - requested.Width) <= 5 && Math.Abs(candidate.Height - requested.Height) <= 5 ||
+                Math.Abs(candidate.Width - requested.Height) <= 5 && Math.Abs(candidate.Height - requested.Width) <= 5;
+            if (sameDimensions)
+            {
+                supported = candidate;
+                break;
+            }
+        }
+
+        if (supported is null)
+        {
+            var available = string.Join("، ", document.PrinterSettings.PaperSizes
+                .Cast<System.Drawing.Printing.PaperSize>()
+                .Select(size => size.PaperName)
+                .Distinct(StringComparer.CurrentCultureIgnoreCase));
+            throw new NotSupportedException(
+                $"چاپگر «{document.PrinterSettings.PrinterName}» اندازه {requested.PaperName} را در فهرست کاغذهای پشتیبانی‌شده اعلام نکرده است. اندازه‌های اعلام‌شده: {(string.IsNullOrWhiteSpace(available) ? "نامشخص" : available)}");
+        }
+
+        document.DefaultPageSettings.PaperSize = supported;
+        document.DefaultPageSettings.Landscape = layout.Orientation == PageOrientation.Landscape;
+        ApplyMargins(document, layout);
+
+        var printable = document.DefaultPageSettings.PrintableArea;
+        if (printable.Width <= 0 || printable.Height <= 0)
+            throw new InvalidOperationException("درایور چاپگر محدوده قابل چاپ معتبری گزارش نکرده است.");
+
+        var effectiveWidth = printable.Width - MmToHundredthsOfInch(layout.MarginLeftMm + layout.MarginRightMm);
+        var effectiveHeight = printable.Height - MmToHundredthsOfInch(layout.MarginTopMm + layout.MarginBottomMm);
+        if (effectiveWidth <= 0 || effectiveHeight <= 0)
+            throw new InvalidOperationException("مجموع حاشیه‌های انتخاب‌شده از محدوده قابل چاپ چاپگر بزرگ‌تر است.");
+    }
+
+    private static System.Drawing.Printing.PaperSize CreateRequestedPaperSize(PrintManager.Core.Printing.PaperSize paperSize) =>
+        paperSize switch
         {
             PrintManager.Core.Printing.PaperSize.A4 => new System.Drawing.Printing.PaperSize("A4", 827, 1169),
             PrintManager.Core.Printing.PaperSize.Letter => new System.Drawing.Printing.PaperSize("Letter", 850, 1100),
             PrintManager.Core.Printing.PaperSize.Legal => new System.Drawing.Printing.PaperSize("Legal", 850, 1400),
             _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
         };
+
+    private static void ApplyMargins(PrintDocument document, PrintLayoutOptions layout)
+    {
         document.DefaultPageSettings.Margins = new Margins(
             MmToHundredthsOfInch(layout.MarginLeftMm),
             MmToHundredthsOfInch(layout.MarginRightMm),
