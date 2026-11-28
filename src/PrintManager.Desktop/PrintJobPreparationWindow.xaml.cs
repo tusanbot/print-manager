@@ -155,35 +155,21 @@ public partial class PrintJobPreparationWindow : Window
             using var pdf = PdfDocument.Load(selectedPath);
             if (pdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
 
-            var paper = request.Layout.PaperSize switch
-            {
-                PrintManager.Core.Printing.PaperSize.A4 => (Width: 210d, Height: 297d),
-                PrintManager.Core.Printing.PaperSize.Letter => (Width: 215.9d, Height: 279.4d),
-                PrintManager.Core.Printing.PaperSize.Legal => (Width: 215.9d, Height: 355.6d),
-                _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
-            };
-            var paperWidthMm = request.Layout.Orientation == PageOrientation.Landscape ? paper.Height : paper.Width;
-            var paperHeightMm = request.Layout.Orientation == PageOrientation.Landscape ? paper.Width : paper.Height;
+            using var sourcePdf = PdfDocument.Load(selectedPath);
+            if (sourcePdf.PageCount == 0) throw new InvalidOperationException("سند انتخاب‌شده صفحه‌ای برای پیش‌نمایش ندارد.");
+            var firstPageSize = sourcePdf.PageSizes[0];
+            var sheetLayout = PrintSheetLayoutCalculator.Calculate(request.Layout, firstPageSize.Width, firstPageSize.Height);
             const int previewWidth = 840;
             const int outerPadding = 24;
-            var previewHeight = Math.Max(1, (int)Math.Round(previewWidth * paperHeightMm / paperWidthMm));
-            var pixelsPerMm = (double)previewWidth / paperWidthMm;
+            var pixelsPerMm = (double)previewWidth / sheetLayout.PaperWidthMm;
+            var previewHeight = Math.Max(1, (int)Math.Round(sheetLayout.PaperHeightMm * pixelsPerMm));
             var marginLeft = request.Layout.MarginLeftMm * pixelsPerMm;
             var marginRight = request.Layout.MarginRightMm * pixelsPerMm;
             var marginTop = request.Layout.MarginTopMm * pixelsPerMm;
             var marginBottom = request.Layout.MarginBottomMm * pixelsPerMm;
             var contentWidth = previewWidth - marginLeft - marginRight;
             var contentHeight = previewHeight - marginTop - marginBottom;
-            if (contentWidth <= 0 || contentHeight <= 0)
-                throw new InvalidOperationException("حاشیه‌های انتخاب‌شده تمام فضای کاغذ را می‌پوشانند.");
-
             var perSheet = (int)request.Layout.PagesPerSheet;
-            var columns = perSheet == 2 && request.Layout.Orientation == PageOrientation.Portrait
-                ? 1
-                : (int)Math.Ceiling(Math.Sqrt(perSheet));
-            var rows = (int)Math.Ceiling((double)perSheet / columns);
-            var cellWidth = contentWidth / columns;
-            var cellHeight = contentHeight / rows;
             using var sheet = new System.Drawing.Bitmap(previewWidth + outerPadding * 2, previewHeight + outerPadding * 2);
             using (var graphics = System.Drawing.Graphics.FromImage(sheet))
             {
@@ -201,23 +187,16 @@ public partial class PrintJobPreparationWindow : Window
 
                 for (var slot = 0; slot < perSheet && slot < pdf.PageCount; slot++)
                 {
-                    var row = slot / columns;
-                    var column = slot % columns;
+                    var cellLayout = sheetLayout.Cells[slot];
                     var cell = new System.Drawing.RectangleF(
-                        contentRect.Left + (float)(column * cellWidth),
-                        contentRect.Top + (float)(row * cellHeight),
-                        (float)cellWidth,
-                        (float)cellHeight);
+                        contentRect.Left + (float)(cellLayout.LeftMm - sheetLayout.ContentLeftMm) * (float)pixelsPerMm,
+                        contentRect.Top + (float)(cellLayout.TopMm - sheetLayout.ContentTopMm) * (float)pixelsPerMm,
+                        (float)cellLayout.WidthMm * (float)pixelsPerMm,
+                        (float)cellLayout.HeightMm * (float)pixelsPerMm);
                     var sourceSize = pdf.PageSizes[slot];
-                    var fitScale = Math.Min(cell.Width / sourceSize.Width, cell.Height / sourceSize.Height);
-                    var drawScale = request.Layout.ScaleMode == PageScaleMode.ActualSize
-                        ? pixelsPerMm * 25.4d / 72d
-                        : fitScale;
-                    var drawWidth = sourceSize.Width * drawScale;
-                    var drawHeight = sourceSize.Height * drawScale;
-                    if (drawWidth > cell.Width || drawHeight > cell.Height)
-                        throw new InvalidOperationException($"صفحه {slot + 1} در حالت انتخاب‌شده داخل سلول پیش‌نمایش جا نمی‌شود. از حالت جای‌گیری یا کاغذ بزرگ‌تر/تعداد صفحات کمتر در هر برگ استفاده کنید.");
-
+                    var drawWidth = cellLayout.RenderedWidthMm * pixelsPerMm;
+                    var drawHeight = cellLayout.RenderedHeightMm * pixelsPerMm;
+                    var drawScale = drawWidth / sourceSize.Width;
                     var renderWidth = Math.Clamp((int)Math.Ceiling(sourceSize.Width * drawScale), 1, 4000);
                     var renderHeight = Math.Clamp((int)Math.Ceiling(sourceSize.Height * drawScale), 1, 4000);
                     using var pageImage = pdf.Render(slot, renderWidth, renderHeight, 96f, 96f, false);
