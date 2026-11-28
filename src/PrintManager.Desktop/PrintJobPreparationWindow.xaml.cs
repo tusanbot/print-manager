@@ -245,7 +245,6 @@ public partial class PrintJobPreparationWindow : Window
         {
             var request = BuildRequest();
             request.Validate();
-            EnsureSupportedLayout(request.Layout);
             if (ManualDuplexCheck.IsChecked == true && request.Layout.PagesPerSheet != PrintManager.Core.Printing.PagesPerSheet.One)
                 throw new NotSupportedException("برای جلوگیری از جابه‌جایی ترتیب پشت و روی برگه‌ها، چاپ دوروی دستی فعلاً فقط با ۱ صفحه در هر برگ پشتیبانی می‌شود.");
             var selectedPath = CreateSelectedPdf(request.SelectedPages!);
@@ -337,15 +336,34 @@ public partial class PrintJobPreparationWindow : Window
                     (float)cellWidth,
                     (float)cellHeight);
                 var sourceSize = pageSizes[pageIndex];
-                var renderScale = Math.Min(
-                    target.Width * graphics.DpiX / sourceSize.Width,
-                    target.Height * graphics.DpiY / sourceSize.Height);
+                var renderScale = layout.ScaleMode == PageScaleMode.ActualSize
+                    ? Math.Min(graphics.DpiX, graphics.DpiY) / 72d
+                    : Math.Min(
+                        target.Width * graphics.DpiX / sourceSize.Width,
+                        target.Height * graphics.DpiY / sourceSize.Height);
                 var renderWidth = Math.Clamp((int)Math.Ceiling(sourceSize.Width * renderScale), 1, 4000);
                 var renderHeight = Math.Clamp((int)Math.Ceiling(sourceSize.Height * renderScale), 1, 4000);
-                using var pageImage = pdfDocument.Render(pageIndex, renderWidth, renderHeight, e.Graphics.DpiX, e.Graphics.DpiY, false);
-                var fitScale = Math.Min(target.Width / pageImage.Width, target.Height / pageImage.Height);
-                var drawWidth = pageImage.Width * fitScale;
-                var drawHeight = pageImage.Height * fitScale;
+                using var pageImage = pdfDocument.Render(pageIndex, renderWidth, renderHeight, graphics.DpiX, graphics.DpiY, false);
+
+                float drawWidth;
+                float drawHeight;
+                if (layout.ScaleMode == PageScaleMode.ActualSize)
+                {
+                    // PDF page dimensions are expressed in points (1/72 inch);
+                    // PrintPage graphics coordinates use hundredths of an inch.
+                    drawWidth = (float)(sourceSize.Width * 100d / 72d);
+                    drawHeight = (float)(sourceSize.Height * 100d / 72d);
+                    if (drawWidth > target.Width || drawHeight > target.Height)
+                        throw new InvalidOperationException(
+                            $"صفحه {pageIndex + 1} در اندازه واقعی داخل محدوده چاپ این برگ جا نمی‌شود. از «جای‌گیری در صفحه» یا کاغذ بزرگ‌تر/صفحات کمتر در هر برگ استفاده کنید.");
+                }
+                else
+                {
+                    var fitScale = Math.Min(target.Width / pageImage.Width, target.Height / pageImage.Height);
+                    drawWidth = pageImage.Width * fitScale;
+                    drawHeight = pageImage.Height * fitScale;
+                }
+
                 var destination = new RectangleF(
                     target.Left + (target.Width - drawWidth) / 2,
                     target.Top + (target.Height - drawHeight) / 2,
@@ -434,12 +452,6 @@ public partial class PrintJobPreparationWindow : Window
             SelectedPages = ReadSelectedPages(PageSelectionText.Text),
             Layout = layout
         };
-    }
-
-    private static void EnsureSupportedLayout(PrintLayoutOptions layout)
-    {
-        if (layout.ScaleMode != PageScaleMode.Fit)
-            throw new NotSupportedException("چاپ در اندازهٔ واقعی هنوز پشتیبانی نمی‌شود. گزینهٔ «جای‌گیری در صفحه» را انتخاب کنید.");
     }
 
     private static void ConfigurePrintDocument(PrintDocument document, PrintLayoutOptions layout)
