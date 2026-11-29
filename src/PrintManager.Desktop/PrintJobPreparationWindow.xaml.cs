@@ -17,6 +17,7 @@ namespace PrintManager.Desktop;
 public partial class PrintJobPreparationWindow : Window
 {
     private readonly PdfDocumentInspector _inspector = new();
+    private PdfDocument? _previewDocument;
     private string? _documentPath;
     private int _pageCount;
     private readonly List<string> _temporaryPdfPaths = new();
@@ -31,7 +32,7 @@ public partial class PrintJobPreparationWindow : Window
     {
         InitializeComponent();
         PreviewPagesList.ItemsSource = _previewPages;
-        Closed += (_, _) => { DeleteTemporaryPdf(); DeleteReorderedPdf(); };
+        Closed += (_, _) => { DisposePreviewDocument(); DeleteTemporaryPdf(); DeleteReorderedPdf(); };
     }
 
     private async void ChoosePdf_Click(object sender, RoutedEventArgs e)
@@ -50,6 +51,7 @@ public partial class PrintJobPreparationWindow : Window
         {
             IsEnabled = false;
             StatusText.Text = "در حال بررسی فایل‌ها و آماده‌سازی صف چاپ…";
+            DisposePreviewDocument();
             DeleteTemporaryPdf();
             DeleteReorderedPdf();
 
@@ -101,6 +103,9 @@ public partial class PrintJobPreparationWindow : Window
             var combined = await _inspector.InspectAsync(pdfPath);
             _documentPath = combined.SourcePath;
             _pageCount = combined.PageCount;
+            _previewDocument = PdfDocument.Load(_documentPath);
+            if (_previewDocument.PageCount != _pageCount)
+                throw new InvalidDataException("تعداد صفحات سند پس از بازخوانی با مشخصات اولیه یکسان نیست.");
             _previewPages.Clear();
             for (var page = 1; page <= _pageCount; page++)
                 _previewPages.Add(new PreviewPageItem(page, page));
@@ -116,6 +121,7 @@ public partial class PrintJobPreparationWindow : Window
         }
         catch (Exception ex)
         {
+            DisposePreviewDocument();
             _documentPath = null;
             _pageCount = 0;
             _previewPages.Clear();
@@ -141,7 +147,7 @@ public partial class PrintJobPreparationWindow : Window
         PageOrderText.Text = (PreviewPagesList.SelectedIndex + 1).ToString(CultureInfo.InvariantCulture);
         try
         {
-            using var pdf = PdfDocument.Load(_documentPath);
+            var pdf = _previewDocument ?? throw new InvalidOperationException("سند برای پیش‌نمایش باز نیست.");
             var size = pdf.PageSizes[page.SourcePageNumber - 1];
             const int maxWidth = 900;
             const int maxHeight = 650;
@@ -750,6 +756,25 @@ public partial class PrintJobPreparationWindow : Window
         public string DisplayName => $"ترتیب {OrderNumber}  |  صفحه منبع {SourcePageNumber}";
     }
 
+    private void DisposePreviewDocument()
+    {
+        if (_previewDocument is null) return;
+        try { _previewDocument.Dispose(); }
+        catch (Exception ex) { WritePreviewDisposeFailure(ex); }
+        finally { _previewDocument = null; }
+    }
+
+    private static void WritePreviewDisposeFailure(Exception exception)
+    {
+        try
+        {
+            var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PrintManager", "Logs");
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, "preview-" + DateTime.Now.ToString("yyyyMMdd") + ".log");
+            File.AppendAllText(path, "[" + DateTime.Now.ToString("O") + "] " + exception + Environment.NewLine);
+        }
+        catch { }
+    }
     private void DeleteTemporaryPdf()
     {
         foreach (var path in _temporaryPdfPaths)
