@@ -9,6 +9,7 @@ using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using MessageBox = System.Windows.MessageBox;
 using PrintManager.Documents.Files;
 using PrintManager.Documents.Images;
+using PrintManager.Documents.Pdf;
 
 namespace PrintManager.Desktop;
 
@@ -16,6 +17,8 @@ public partial class ToolsWindow : Window
 {
     private readonly BatchRenameService _renamer = new();
     private readonly ImageProcessingService _imageProcessor = new();
+    private readonly PdfOverlayService _pdfOverlay = new();
+    private string? _pdfOverlaySource;
     private readonly List<string> _renamePaths = [];
     private readonly List<string> _imagePaths = [];
     private IReadOnlyList<RenamePreview> _renamePreview = [];
@@ -290,6 +293,65 @@ public partial class ToolsWindow : Window
         {
             foreach (var path in editedPaths)
                 if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    private void ChoosePdfOverlay_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "انتخاب فایل PDF",
+            Filter = "اسناد PDF|*.pdf",
+            Multiselect = false,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        _pdfOverlaySource = dialog.FileName;
+        PdfOverlaySourceText.Text = _pdfOverlaySource;
+        PdfOverlayStatus.Text = "فایل آماده پردازش است؛ فایل اصلی بدون تغییر باقی می‌ماند.";
+    }
+
+    private void ApplyPdfOverlay_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_pdfOverlaySource))
+                throw new InvalidOperationException("ابتدا یک فایل PDF انتخاب کنید.");
+
+            int? startNumber = string.IsNullOrWhiteSpace(PdfOverlayStartText.Text)
+                ? null : ReadInt(PdfOverlayStartText.Text, "شماره شروع");
+            var watermark = PdfOverlayWatermarkText.Text.Replace(
+                "{date-shamsi}", GetPersianDate(), StringComparison.Ordinal);
+            var maskValues = ParseNumbers(PdfOverlayMaskText.Text, 4, "ماسک PDF");
+            var options = new PdfOverlayOptions
+            {
+                StartingPageNumber = startNumber,
+                PageNumberFormat = PdfOverlayFormatText.Text,
+                PageNumberPlacement = (PdfOverlayPlacement)PdfOverlayPlacementCombo.SelectedIndex,
+                PageNumberFontSize = ReadDouble(PdfOverlayFontSizeText.Text, "اندازه شماره"),
+                PageNumberColor = PdfOverlayColorText.Text,
+                WatermarkText = string.IsNullOrWhiteSpace(watermark) ? null : watermark,
+                WatermarkPlacement = (PdfOverlayPlacement)PdfOverlayWatermarkPlacementCombo.SelectedIndex,
+                WatermarkFontSize = ReadDouble(PdfOverlayWatermarkFontText.Text, "اندازه واترمارک"),
+                WatermarkColor = PdfOverlayWatermarkColorText.Text,
+                Masks = maskValues is null ? [] :
+                [
+                    new PdfNormalizedMask(maskValues[0], maskValues[1], maskValues[2], maskValues[3],
+                        PdfOverlayMaskColorText.Text)
+                ]
+            };
+
+            var directory = Path.GetDirectoryName(_pdfOverlaySource)!;
+            var name = Path.GetFileNameWithoutExtension(_pdfOverlaySource);
+            var output = Path.Combine(directory, name + "-edited-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".pdf");
+            _pdfOverlay.Apply(_pdfOverlaySource, output, options);
+            PdfOverlayStatus.Text = $"نسخه جدید PDF ساخته شد؛ {_pdfOverlaySource} تغییر نکرد.\n{output}";
+            MessageBox.Show(this, $"فایل آماده شد:\n{output}", "پردازش PDF", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            PdfOverlayStatus.Text = ex.Message;
+            MessageBox.Show(this, ex.Message, "خطا در پردازش PDF", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
