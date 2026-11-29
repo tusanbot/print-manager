@@ -74,7 +74,7 @@ public sealed class ImageProcessingService
             var y = cellY + (cellHeight - drawHeight) / 2;
             graphics.DrawImage(image, x, y, drawWidth, drawHeight);
             if (!cropMarks) continue;
-            using var pen = new XPen(XColors.Black, 0.45);
+            var pen = new XPen(XColors.Black, 0.45);
             const double mark = 7;
             graphics.DrawLine(pen, x - mark, y, x - 2, y);
             graphics.DrawLine(pen, x, y - mark, x, y - 2);
@@ -103,7 +103,7 @@ public sealed class ImageProcessingService
         var resized = new SKBitmap(width, height, SKColorType.Rgba8888, SKAlphaType.Premul);
         using var canvas = new SKCanvas(resized);
         canvas.Clear(SKColors.White);
-        canvas.DrawBitmap(source, new SKRect(0, 0, width, height), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        canvas.DrawBitmap(source, new SKRect(0, 0, width, height));
         return resized;
     }
 
@@ -127,7 +127,10 @@ public sealed class ImageProcessingService
             Math.Clamp((int)Math.Round((crop.X + crop.Width) * source.Width), 1, source.Width),
             Math.Clamp((int)Math.Round((crop.Y + crop.Height) * source.Height), 1, source.Height));
         if (rect.Width <= 0 || rect.Height <= 0) throw new ArgumentException("Crop rectangle is empty.");
-        return new SKBitmap(source, rect);
+        var cropped = new SKBitmap(rect.Width, rect.Height, source.ColorType, source.AlphaType);
+        using (var canvas = new SKCanvas(cropped))
+            canvas.DrawBitmap(source, rect, new SKRect(0, 0, rect.Width, rect.Height));
+        return cropped;
     }
 
     private static SKBitmap PerspectiveWarp(SKBitmap source, IReadOnlyList<NormalizedPoint> corners)
