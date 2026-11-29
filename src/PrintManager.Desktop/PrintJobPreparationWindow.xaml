@@ -75,7 +75,7 @@
     <DockPanel LastChildFill="True">
         <Border DockPanel.Dock="Top" Background="White" BorderBrush="#ECEBF2" BorderThickness="0,0,0,1" Padding="26,14">
             <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel>
                     <StackPanel Orientation="Horizontal">
                         <Border Background="#6547E8" CornerRadius="9" Width="34" Height="34" Margin="0,0,10,0">
@@ -86,7 +86,8 @@
                     </StackPanel>
                     <TextBlock Text="فایل‌ها را مرتب کن، بعد مستقیم چاپ بگیر." FontSize="13" Foreground="#858496" Margin="44,4,0,0"/>
                 </StackPanel>
-                <Border Grid.Column="1" Background="#F1EEFF" CornerRadius="20" Padding="13,8" VerticalAlignment="Center">
+                <Button Grid.Column="1" Content="ابزارهای تکمیلی  ⚙" Click="OpenTools_Click" Background="#F0EDFF" Foreground="#5B43CE" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Border Grid.Column="2" Background="#F1EEFF" CornerRadius="20" Padding="13,8" VerticalAlignment="Center">
                     <TextBlock Text="PDF  ·  JPG  ·  PNG" Foreground="#5B43CE" FontWeight="SemiBold" FontSize="12"/>
                 </Border>
             </Grid>
@@ -190,7 +191,7 @@
                             <DockPanel Margin="4,5,4,0">
                                 <TextBlock x:Name="SelectedPagesInfo" Text="صفحات انتخاب‌شده: ۰"
                                            Foreground="#6547E8" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <ComboBox x:Name="ParityCombo" DockPanel.Dock="Left" Width="145" SelectedIndex="0">
+                                <ComboBox x:Name="ParityCombo" DockPanel.Dock="Left" Width="145" SelectedIndex="0" SelectionChanged="ParityCombo_SelectionChanged">
                                     <ComboBoxItem Content="همه صفحات"/><ComboBoxItem Content="فقط فرد"/><ComboBoxItem Content="فقط زوج"/>
                                 </ComboBox>
                             </DockPanel>
@@ -200,25 +201,29 @@
                 <StackPanel Grid.Column="2">
                     <GroupBox Header="تنظیمات برگه">
                         <StackPanel>
+                            <TextBlock Text="پروفایل چاپ" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
+                            <ComboBox x:Name="PresetCombo" SelectionChanged="PresetCombo_SelectionChanged"/>
+                            <DockPanel><TextBox x:Name="PresetNameText" ToolTip="نام پروفایل جدید"/><Button DockPanel.Dock="Left" Content="ذخیره پروفایل" Click="SavePreset_Click"/></DockPanel>
+                            <TextBlock x:Name="EstimateText" Text="برآورد: هنوز فایلی انتخاب نشده" Foreground="#6547E8" FontSize="12" TextWrapping="Wrap" Margin="5,8,5,8"/>
                             <TextBlock Text="اندازه کاغذ" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
-                            <ComboBox x:Name="PaperCombo" SelectedIndex="0">
+                            <ComboBox x:Name="PaperCombo" SelectedIndex="0" SelectionChanged="PrintSetting_Changed">
                                 <ComboBoxItem Content="A4"/><ComboBoxItem Content="Letter"/><ComboBoxItem Content="Legal"/>
                             </ComboBox>
                             <TextBlock Text="جهت صفحه" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
-                            <ComboBox x:Name="OrientationCombo" SelectedIndex="0">
+                            <ComboBox x:Name="OrientationCombo" SelectedIndex="0" SelectionChanged="PrintSetting_Changed">
                                 <ComboBoxItem Content="عمودی"/><ComboBoxItem Content="افقی"/>
                             </ComboBox>
                             <TextBlock Text="مقیاس محتوا" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
-                            <ComboBox x:Name="ScaleCombo" SelectedIndex="0">
+                            <ComboBox x:Name="ScaleCombo" SelectedIndex="0" SelectionChanged="PrintSetting_Changed">
                                 <ComboBoxItem Content="جای‌گیری در صفحه"/><ComboBoxItem Content="اندازه واقعی"/>
                             </ComboBox>
                             <TextBlock Text="صفحه در هر برگ" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
-                            <ComboBox x:Name="PagesPerSheetCombo" SelectedIndex="0">
+                            <ComboBox x:Name="PagesPerSheetCombo" SelectedIndex="0" SelectionChanged="PrintSetting_Changed">
                                 <ComboBoxItem Content="1"/><ComboBoxItem Content="2"/><ComboBoxItem Content="4"/>
                                 <ComboBoxItem Content="6"/><ComboBoxItem Content="9"/><ComboBoxItem Content="16"/>
                             </ComboBox>
                             <TextBlock Text="تعداد نسخه" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
-                            <TextBox x:Name="CopiesText" Text="1"/>
+                            <TextBox x:Name="CopiesText" Text="1" TextChanged="PrintSetting_TextChanged"/>
                             <TextBlock Text="حاشیه‌ها (میلی‌متر)" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
                             <UniformGrid Columns="4">
                                 <TextBox x:Name="TopMarginText" Text="0" ToolTip="بالا"/>
@@ -230,7 +235,7 @@
                     </GroupBox>
                     <GroupBox Header="چاپ دوروی دستی">
                         <StackPanel>
-                            <CheckBox x:Name="ManualDuplexCheck" Content="چاپ روی برگه‌ها و سپس پشت آن‌ها"/>
+                            <CheckBox x:Name="ManualDuplexCheck" Content="چاپ روی برگه‌ها و سپس پشت آن‌ها" Checked="PrintSetting_Changed" Unchecked="PrintSetting_Changed"/>
                             <TextBlock Text="ترتیب چاپ پشت برگه‌ها" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
                             <ComboBox x:Name="BackSideOrderCombo" SelectedIndex="0">
                                 <ComboBoxItem Content="معکوس (پیشنهادی)"/><ComboBoxItem Content="عادی"/>

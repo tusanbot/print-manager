@@ -17,6 +17,8 @@ namespace PrintManager.Desktop;
 public partial class PrintJobPreparationWindow : Window
 {
     private readonly PdfDocumentInspector _inspector = new();
+    private readonly PrintPresetStore _presetStore = new();
+    private readonly List<PrintPreset> _availablePresets = new();
     private PdfDocument? _previewDocument;
     private string? _documentPath;
     private int _pageCount;
@@ -32,7 +34,73 @@ public partial class PrintJobPreparationWindow : Window
     {
         InitializeComponent();
         PreviewPagesList.ItemsSource = _previewPages;
+        LoadPrintPresets();
         Closed += (_, _) => { DisposePreviewDocument(); DeleteTemporaryPdf(); DeleteReorderedPdf(); };
+    }
+
+    private void PrintSetting_Changed(object sender, RoutedEventArgs e) => UpdatePrintEstimate();
+    private void PrintSetting_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => UpdatePrintEstimate();
+
+    private void OpenTools_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new ToolsWindow { Owner = this };
+        window.ShowDialog();
+    }
+
+    private void LoadPrintPresets()
+    {
+        _availablePresets.Clear();
+        _availablePresets.AddRange(new[]
+        {
+            new PrintPreset("کپی مدارک", new PrintLayoutOptions { PaperSize = PrintManager.Core.Printing.PaperSize.A4, ScaleMode = PageScaleMode.Fit, PagesPerSheet = PrintManager.Core.Printing.PagesPerSheet.One }),
+            new PrintPreset("جزوه دانشجویی", new PrintLayoutOptions { PaperSize = PrintManager.Core.Printing.PaperSize.A4, ScaleMode = PageScaleMode.Fit, PagesPerSheet = PrintManager.Core.Printing.PagesPerSheet.Two }, true),
+            new PrintPreset("عکس پرسنلی", new PrintLayoutOptions { PaperSize = PrintManager.Core.Printing.PaperSize.A4, ScaleMode = PageScaleMode.Fit, PagesPerSheet = PrintManager.Core.Printing.PagesPerSheet.Sixteen })
+        });
+        _availablePresets.AddRange(_presetStore.Load().Where(saved => !_availablePresets.Any(existing => string.Equals(existing.Name, saved.Name, StringComparison.OrdinalIgnoreCase))));
+        PresetCombo.Items.Clear();
+        foreach (var preset in _availablePresets) PresetCombo.Items.Add(preset.Name);
+        if (PresetCombo.Items.Count > 0) PresetCombo.SelectedIndex = 0;
+    }
+
+    private void PresetCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (PresetCombo.SelectedIndex < 0 || PresetCombo.SelectedIndex >= _availablePresets.Count) return;
+        var preset = _availablePresets[PresetCombo.SelectedIndex];
+        PaperCombo.SelectedIndex = (int)preset.Layout.PaperSize;
+        OrientationCombo.SelectedIndex = (int)preset.Layout.Orientation;
+        ScaleCombo.SelectedIndex = (int)preset.Layout.ScaleMode;
+        PagesPerSheetCombo.SelectedIndex = preset.Layout.PagesPerSheet switch
+        {
+            PrintManager.Core.Printing.PagesPerSheet.One => 0,
+            PrintManager.Core.Printing.PagesPerSheet.Two => 1,
+            PrintManager.Core.Printing.PagesPerSheet.Four => 2,
+            PrintManager.Core.Printing.PagesPerSheet.Six => 3,
+            PrintManager.Core.Printing.PagesPerSheet.Nine => 4,
+            _ => 5
+        };
+        CopiesText.Text = preset.Layout.Copies.ToString(CultureInfo.InvariantCulture);
+        TopMarginText.Text = preset.Layout.MarginTopMm.ToString(CultureInfo.InvariantCulture);
+        RightMarginText.Text = preset.Layout.MarginRightMm.ToString(CultureInfo.InvariantCulture);
+        BottomMarginText.Text = preset.Layout.MarginBottomMm.ToString(CultureInfo.InvariantCulture);
+        LeftMarginText.Text = preset.Layout.MarginLeftMm.ToString(CultureInfo.InvariantCulture);
+        ManualDuplexCheck.IsChecked = preset.Duplex;
+        UpdateSelectedPagesInfo();
+    }
+
+    private void SavePreset_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var layout = BuildLayoutOptions();
+            var name = PresetNameText.Text.Trim();
+            if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("برای پروفایل نام وارد کنید.");
+            var preset = new PrintPreset(name, layout, ManualDuplexCheck.IsChecked == true);
+            _presetStore.Save(preset);
+            LoadPrintPresets();
+            PresetCombo.SelectedItem = name;
+            StatusText.Text = $"پروفایل «{name}» ذخیره شد.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "ذخیره پروفایل", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     private async void ChoosePdf_Click(object sender, RoutedEventArgs e)
@@ -59,6 +127,7 @@ public partial class PrintJobPreparationWindow : Window
             Directory.CreateDirectory(temporaryDirectory);
             var pieces = new List<string>();
             var fileSummaries = new List<string>();
+            var resolutionWarnings = new List<string>();
             var imageIndex = 0;
 
             foreach (var path in selectedPaths)
@@ -73,6 +142,9 @@ public partial class PrintJobPreparationWindow : Window
                 else if (extension is ".jpg" or ".jpeg" or ".png")
                 {
                     var image = await _imageInspector.InspectAsync(path, imageIndex++);
+                    var fitScale = Math.Min(210d / image.WidthPixels, 297d / image.HeightPixels);
+                    var effectiveDpi = 25.4d / fitScale;
+                    if (effectiveDpi < 150) resolutionWarnings.Add($"{image.FileName}: حدود {effectiveDpi:N0} DPI");
                     var imagePdf = Path.Combine(temporaryDirectory, $"image-{Guid.NewGuid():N}.pdf");
                     _imagePdfConverter.ConvertToPdf([image], imagePdf);
                     _temporaryPdfPaths.Add(imagePdf);
@@ -115,9 +187,11 @@ public partial class PrintJobPreparationWindow : Window
             PageSelectionText.Text = string.Empty;
             PathText.Text = string.Join("  |  ", selectedPaths.Select(Path.GetFileName));
             DocumentInfo.Text = $"مجموع صفحات: {_pageCount:N0}  |  تعداد فایل‌ها: {selectedPaths.Length:N0}\n" +
-                string.Join("   •   ", fileSummaries);
+                string.Join("   •   ", fileSummaries) +
+                (resolutionWarnings.Count == 0 ? "" : "\nهشدار کیفیت پایین: " + string.Join("، ", resolutionWarnings));
             StatusText.Text = "فایل‌ها وارد صف شدند. ترتیب صفحات را بررسی کنید و سپس مستقیماً چاپ بگیرید.";
             UpdateSelectedPagesInfo();
+            UpdatePrintEstimate();
         }
         catch (Exception ex)
         {
@@ -340,11 +414,36 @@ public partial class PrintJobPreparationWindow : Window
         StatusText.Text = "صفحه با کشیدن و رها کردن جابه‌جا شد.";
     }
 
-    private void PageSelectionText_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
-        UpdateSelectedPagesInfo();
+    private void PageSelectionText_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) { UpdateSelectedPagesInfo(); UpdatePrintEstimate(); }
 
-    private void ParityCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
+    private void ParityCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
         UpdateSelectedPagesInfo();
+        UpdatePrintEstimate();
+    }
+
+    private void UpdatePrintEstimate()
+    {
+        if (EstimateText is null) return;
+        try
+        {
+            if (_previewPages.Count == 0) { EstimateText.Text = "برآورد: هنوز فایلی انتخاب نشده"; return; }
+            var count = ReadSelectedPages(PageSelectionText.Text).Count;
+            var perSheet = PagesPerSheetCombo.SelectedIndex switch
+            {
+                1 => PrintManager.Core.Printing.PagesPerSheet.Two,
+                2 => PrintManager.Core.Printing.PagesPerSheet.Four,
+                3 => PrintManager.Core.Printing.PagesPerSheet.Six,
+                4 => PrintManager.Core.Printing.PagesPerSheet.Nine,
+                5 => PrintManager.Core.Printing.PagesPerSheet.Sixteen,
+                _ => PrintManager.Core.Printing.PagesPerSheet.One
+            };
+            var estimate = PrintJobEstimator.Calculate(count, perSheet,
+                ReadInt(CopiesText.Text, "تعداد نسخه"), ManualDuplexCheck.IsChecked == true);
+            EstimateText.Text = $"برآورد: {estimate.TotalSheets:N0} برگ | {estimate.TotalImpressions:N0} روی چاپ | {estimate.SelectedPages:N0} صفحه انتخاب‌شده";
+        }
+        catch { EstimateText.Text = "برآورد: تنظیمات یا انتخاب صفحات نیاز به بررسی دارد."; }
+    }
 
     private void UpdateSelectedPagesInfo()
     {
@@ -615,11 +714,8 @@ public partial class PrintJobPreparationWindow : Window
         catch (UnauthorizedAccessException) { }
     }
 
-    private PrintJobRequest BuildRequest()
+    private PrintLayoutOptions BuildLayoutOptions()
     {
-        if (string.IsNullOrWhiteSpace(_documentPath))
-            throw new InvalidOperationException("ابتدا یک فایل PDF انتخاب کنید.");
-
         var layout = new PrintLayoutOptions
         {
             PaperSize = PaperCombo.SelectedIndex switch
@@ -657,13 +753,20 @@ public partial class PrintJobPreparationWindow : Window
             MarginBottomMm = ReadDouble(BottomMarginText.Text, "حاشیه پایین"),
             MarginLeftMm = ReadDouble(LeftMarginText.Text, "حاشیه چپ")
         };
+        layout.Validate();
+        return layout;
+    }
 
+    private PrintJobRequest BuildRequest()
+    {
+        if (string.IsNullOrWhiteSpace(_documentPath))
+            throw new InvalidOperationException("ابتدا یک فایل قابل چاپ انتخاب کنید.");
         return new PrintJobRequest
         {
             DocumentPath = _documentPath,
             DocumentPageCount = _pageCount,
             SelectedPages = ReadSelectedPages(PageSelectionText.Text),
-            Layout = layout
+            Layout = BuildLayoutOptions()
         };
     }
 
