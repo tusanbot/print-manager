@@ -300,4 +300,4 @@ public sealed class ImageProcessingService
         canvas.DrawText(text, x, baseline, SKTextAlign.Left, font, paint);
     }
 }
-}
+
