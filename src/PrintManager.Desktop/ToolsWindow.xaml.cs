@@ -1,6 +1,9 @@
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
 using Microsoft.Win32;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using MessageBox = System.Windows.MessageBox;
@@ -16,6 +19,7 @@ public partial class ToolsWindow : Window
     private readonly List<string> _renamePaths = [];
     private readonly List<string> _imagePaths = [];
     private IReadOnlyList<RenamePreview> _renamePreview = [];
+    private readonly List<NormalizedPoint> _perspectivePoints = [];
 
     public ToolsWindow() => InitializeComponent();
 
@@ -77,7 +81,124 @@ public partial class ToolsWindow : Window
         _imagePaths.Clear();
         _imagePaths.AddRange(dialog.FileNames);
         ImageFilesList.ItemsSource = _imagePaths.Select(Path.GetFileName).ToArray();
+        if (ImageFilesList.Items.Count > 0) ImageFilesList.SelectedIndex = 0;
         ImageStatus.Text = $"{_imagePaths.Count} تصویر انتخاب شد.";
+    }
+
+    private void ImageFilesList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (ImageFilesList.SelectedIndex < 0 || ImageFilesList.SelectedIndex >= _imagePaths.Count) return;
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(_imagePaths[ImageFilesList.SelectedIndex], UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            SourcePreviewImage.Source = bitmap;
+            ClearPerspectivePoints();
+            PerspectivePointStatus.Text = "چهار گوشه را روی پیش‌نمایش انتخاب کنید: بالا-چپ، بالا-راست، پایین-راست، پایین-چپ.";
+        }
+        catch (Exception ex)
+        {
+            SourcePreviewImage.Source = null;
+            PerspectivePointStatus.Text = $"پیش‌نمایش تصویر بارگذاری نشد: {ex.Message}";
+        }
+    }
+
+    private void PerspectiveOverlayCanvas_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (SourcePreviewImage.Source is not BitmapSource source ||
+            PerspectiveOverlayCanvas.ActualWidth <= 0 || PerspectiveOverlayCanvas.ActualHeight <= 0)
+            return;
+
+        if (_perspectivePoints.Count == 4) ClearPerspectivePoints();
+
+        var scale = Math.Min(
+            PerspectiveOverlayCanvas.ActualWidth / source.PixelWidth,
+            PerspectiveOverlayCanvas.ActualHeight / source.PixelHeight);
+        var renderedWidth = source.PixelWidth * scale;
+        var renderedHeight = source.PixelHeight * scale;
+        var offsetX = (PerspectiveOverlayCanvas.ActualWidth - renderedWidth) / 2;
+        var offsetY = (PerspectiveOverlayCanvas.ActualHeight - renderedHeight) / 2;
+        var position = e.GetPosition(PerspectiveOverlayCanvas);
+        var x = (position.X - offsetX) / renderedWidth;
+        var y = (position.Y - offsetY) / renderedHeight;
+        if (x is < 0 or > 1 || y is < 0 or > 1)
+        {
+            PerspectivePointStatus.Text = "نقطه باید روی خود تصویر و داخل محدوده سند باشد.";
+            return;
+        }
+
+        _perspectivePoints.Add(new NormalizedPoint(x, y));
+        DrawPerspectiveMarkers();
+        PerspectiveText.Text = string.Join(";", _perspectivePoints.Select(point =>
+            $"{point.X.ToString("0.#####", CultureInfo.InvariantCulture)},{point.Y.ToString("0.#####", CultureInfo.InvariantCulture)}"));
+        PerspectivePointStatus.Text = _perspectivePoints.Count switch
+        {
+            1 => "نقطه ۱ از ۴ ثبت شد؛ گوشه بالا-راست را انتخاب کنید.",
+            2 => "نقطه ۲ از ۴ ثبت شد؛ گوشه پایین-راست را انتخاب کنید.",
+            3 => "نقطه ۳ از ۴ ثبت شد؛ گوشه پایین-چپ را انتخاب کنید.",
+            _ => "هر چهار گوشه ثبت شد. با پردازش تصویر، پرسپکتیو اصلاح می‌شود."
+        };
+        e.Handled = true;
+    }
+
+    private void DrawPerspectiveMarkers()
+    {
+        PerspectiveOverlayCanvas.Children.Clear();
+        if (SourcePreviewImage.Source is not BitmapSource source) return;
+        var scale = Math.Min(
+            PerspectiveOverlayCanvas.ActualWidth / source.PixelWidth,
+            PerspectiveOverlayCanvas.ActualHeight / source.PixelHeight);
+        var width = source.PixelWidth * scale;
+        var height = source.PixelHeight * scale;
+        var left = (PerspectiveOverlayCanvas.ActualWidth - width) / 2;
+        var top = (PerspectiveOverlayCanvas.ActualHeight - height) / 2;
+        var points = _perspectivePoints.Select(point => new System.Windows.Point(
+            left + point.X * width, top + point.Y * height)).ToArray();
+
+        if (points.Length > 1)
+        {
+            var line = new Polyline
+            {
+                Stroke = Brushes.LimeGreen,
+                StrokeThickness = 2,
+                Points = new PointCollection(points)
+            };
+            if (points.Length == 4) line.Points.Add(points[0]);
+            PerspectiveOverlayCanvas.Children.Add(line);
+        }
+
+        for (var index = 0; index < points.Length; index++)
+        {
+            var marker = new Ellipse
+            {
+                Width = 13,
+                Height = 13,
+                Fill = Brushes.Yellow,
+                Stroke = Brushes.Black,
+                StrokeThickness = 1.5,
+                ToolTip = $"گوشه {index + 1}"
+            };
+            Canvas.SetLeft(marker, points[index].X - marker.Width / 2);
+            Canvas.SetTop(marker, points[index].Y - marker.Height / 2);
+            PerspectiveOverlayCanvas.Children.Add(marker);
+        }
+    }
+
+    private void ClearPerspectivePoints_Click(object sender, RoutedEventArgs e)
+    {
+        ClearPerspectivePoints();
+        PerspectivePointStatus.Text = "نقاط پاک شدند؛ چهار گوشه را دوباره انتخاب کنید.";
+    }
+
+    private void ClearPerspectivePoints()
+    {
+        _perspectivePoints.Clear();
+        PerspectiveOverlayCanvas.Children.Clear();
+        PerspectiveText.Clear();
     }
 
     private ImageProcessingOptions ReadImageOptions(int index)
