@@ -50,7 +50,7 @@ public sealed class PrintToolsTests : IDisposable
         using (var bitmap = new SKBitmap(100, 80))
         {
             using var canvas = new SKCanvas(bitmap);
-            canvas.Clear(new SKColor(180, 180, 180));
+            canvas.Clear(new SKColor(230, 230, 230));
             using var image = SKImage.FromBitmap(bitmap);
             using var data = image.Encode(SKEncodedImageFormat.Png, 100);
             using var stream = File.Create(source);
