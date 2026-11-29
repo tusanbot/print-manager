@@ -19,7 +19,8 @@ public partial class PrintJobPreparationWindow : Window
     private readonly PdfDocumentInspector _inspector = new();
     private string? _documentPath;
     private int _pageCount;
-    private string? _temporaryPdfPath;
+    private readonly List<string> _temporaryPdfPaths = new();
+    private System.Windows.Point _dragStartPoint;
     private readonly ImageDocumentInspector _imageInspector = new();
     private readonly ImagePdfConverter _imagePdfConverter = new();
     private readonly PdfDocumentEditor _pdfEditor = new();
@@ -37,56 +38,81 @@ public partial class PrintJobPreparationWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "انتخاب سند PDF برای چاپ",
-            Filter = "اسناد قابل چاپ|*.pdf;*.jpg;*.jpeg;*.png|PDF|*.pdf|تصاویر|*.jpg;*.jpeg;*.png",
+            Title = "انتخاب فایل‌های قابل چاپ",
+            Filter = "همه فایل‌های پشتیبانی‌شده|*.pdf;*.jpg;*.jpeg;*.png|اسناد PDF|*.pdf|تصاویر|*.jpg;*.jpeg;*.png",
             CheckFileExists = true,
             Multiselect = true
         };
         if (dialog.ShowDialog(this) != true) return;
 
         var selectedPaths = dialog.FileNames;
-        var hasPdf = selectedPaths.Any(path => string.Equals(Path.GetExtension(path), ".pdf", StringComparison.OrdinalIgnoreCase));
-        if (hasPdf && (selectedPaths.Length != 1 || !string.Equals(Path.GetExtension(selectedPaths[0]), ".pdf", StringComparison.OrdinalIgnoreCase)))
-        {
-            MessageBox.Show(this, "فایل PDF را جداگانه انتخاب کنید؛ برای تصاویر می‌توانید چند فایل را هم‌زمان انتخاب کنید.", "انتخاب فایل نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
         try
         {
             IsEnabled = false;
-            StatusText.Text = "در حال خواندن مشخصات PDF…";
-            string pdfPath;
-            if (hasPdf)
+            StatusText.Text = "در حال بررسی فایل‌ها و آماده‌سازی صف چاپ…";
+            DeleteTemporaryPdf();
+            DeleteReorderedPdf();
+
+            var temporaryDirectory = Path.Combine(Path.GetTempPath(), "PrintManager", "PrintJobs");
+            Directory.CreateDirectory(temporaryDirectory);
+            var pieces = new List<string>();
+            var fileSummaries = new List<string>();
+            var imageIndex = 0;
+
+            foreach (var path in selectedPaths)
             {
-                pdfPath = selectedPaths[0];
+                var extension = Path.GetExtension(path).ToLowerInvariant();
+                if (extension == ".pdf")
+                {
+                    var document = await _inspector.InspectAsync(path);
+                    pieces.Add(document.SourcePath);
+                    fileSummaries.Add($"{document.FileName}: {document.PageCount:N0} صفحه");
+                }
+                else if (extension is ".jpg" or ".jpeg" or ".png")
+                {
+                    var image = await _imageInspector.InspectAsync(path, imageIndex++);
+                    var imagePdf = Path.Combine(temporaryDirectory, $"image-{Guid.NewGuid():N}.pdf");
+                    _imagePdfConverter.ConvertToPdf([image], imagePdf);
+                    _temporaryPdfPaths.Add(imagePdf);
+                    pieces.Add(imagePdf);
+                    fileSummaries.Add($"{Path.GetFileName(path)}: ۱ صفحه");
+                }
+                else
+                {
+                    throw new NotSupportedException($"فرمت «{extension}» در این نسخه پشتیبانی نمی‌شود.");
+                }
+            }
+
+            if (pieces.Count == 0)
+                throw new InvalidOperationException("هیچ فایل معتبری برای چاپ انتخاب نشده است.");
+
+            string pdfPath;
+            if (pieces.Count == 1)
+            {
+                pdfPath = pieces[0];
             }
             else
             {
-                var images = new List<ImageDocument>();
-                for (var index = 0; index < selectedPaths.Length; index++)
-                    images.Add(await _imageInspector.InspectAsync(selectedPaths[index], index));
-
-                var temporaryDirectory = Path.Combine(Path.GetTempPath(), "PrintManager", "PrintJobs");
-                Directory.CreateDirectory(temporaryDirectory);
-                _temporaryPdfPath = Path.Combine(temporaryDirectory, $"images-{Guid.NewGuid():N}.pdf");
-                _imagePdfConverter.ConvertToPdf(images, _temporaryPdfPath);
-                pdfPath = _temporaryPdfPath;
+                pdfPath = Path.Combine(temporaryDirectory, $"print-job-{Guid.NewGuid():N}.pdf");
+                _pdfEditor.Merge(pieces, pdfPath);
+                _temporaryPdfPaths.Add(pdfPath);
             }
 
-            var document = await _inspector.InspectAsync(pdfPath);
-            _documentPath = document.SourcePath;
-            _pageCount = document.PageCount;
+            var combined = await _inspector.InspectAsync(pdfPath);
+            _documentPath = combined.SourcePath;
+            _pageCount = combined.PageCount;
             _previewPages.Clear();
-            for (var page = 1; page <= _pageCount; page++) _previewPages.Add(new PreviewPageItem(page));
+            for (var page = 1; page <= _pageCount; page++)
+                _previewPages.Add(new PreviewPageItem(page, page));
+
+            PreviewPagesList.Items.Refresh();
             PreviewPagesList.SelectedIndex = 0;
             PageSelectionText.Text = string.Empty;
-            PathText.Text = document.SourcePath;
-            DocumentInfo.Text = $"نام: {document.FileName}    |    تعداد صفحات: {_pageCount:N0}    |    حجم: {document.SizeBytes:N0} بایت";
-            StatusText.Text = hasPdf
-                ? "فایل PDF آماده چاپ است."
-                : $"تعداد {selectedPaths.Length} تصویر به یک PDF موقت تبدیل شد؛ فایل‌های اصلی بدون تغییر باقی ماندند.";
-            if (!hasPdf) DocumentInfo.Text += "    |    منبع: تصاویر انتخاب‌شده";
+            PathText.Text = string.Join("  |  ", selectedPaths.Select(Path.GetFileName));
+            DocumentInfo.Text = $"مجموع صفحات: {_pageCount:N0}  |  تعداد فایل‌ها: {selectedPaths.Length:N0}\n" +
+                string.Join("   •   ", fileSummaries);
+            StatusText.Text = "فایل‌ها وارد صف شدند. ترتیب صفحات را بررسی کنید و سپس مستقیماً چاپ بگیرید.";
+            UpdateSelectedPagesInfo();
         }
         catch (Exception ex)
         {
@@ -99,8 +125,8 @@ public partial class PrintJobPreparationWindow : Window
             PageSelectionText.Text = string.Empty;
             PathText.Text = string.Empty;
             DocumentInfo.Text = string.Empty;
-            StatusText.Text = "خواندن سند ناموفق بود.";
-            MessageBox.Show(this, ex.Message, "خطا در خواندن PDF", MessageBoxButton.OK, MessageBoxImage.Error);
+            StatusText.Text = "ورود فایل‌ها ناموفق بود.";
+            MessageBox.Show(this, ex.Message, "خطا در ورود فایل", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {
@@ -112,6 +138,7 @@ public partial class PrintJobPreparationWindow : Window
     private void PreviewPagesList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (PreviewPagesList.SelectedItem is not PreviewPageItem page || string.IsNullOrWhiteSpace(_documentPath)) return;
+        PageOrderText.Text = (PreviewPagesList.SelectedIndex + 1).ToString(CultureInfo.InvariantCulture);
         try
         {
             using var pdf = PdfDocument.Load(_documentPath);
@@ -132,7 +159,7 @@ public partial class PrintJobPreparationWindow : Window
             bitmap.EndInit();
             bitmap.Freeze();
             PagePreviewImage.Source = bitmap;
-            PreviewPageLabel.Text = $"صفحه در ترتیب چاپ: {PreviewPagesList.SelectedIndex + 1} | صفحه اصلی سند: {page.SourcePageNumber}";
+            PreviewPageLabel.Text = $"ترتیب چاپ: {PreviewPagesList.SelectedIndex + 1} | صفحه منبع: {page.SourcePageNumber}";
         }
         catch (Exception ex)
         {
@@ -239,18 +266,109 @@ public partial class PrintJobPreparationWindow : Window
         if (index < 0 || target < 0 || target >= _previewPages.Count) return;
         var selected = _previewPages[index];
         _previewPages.Move(index, target);
+        RefreshPageOrderLabels();
         PreviewPagesList.SelectedItem = selected;
-        StatusText.Text = "ترتیب صفحه تغییر کرد؛ ترتیب جدید هنگام چاپ اعمال می‌شود.";
+        StatusText.Text = "ترتیب چاپ تغییر کرد؛ این ترتیب هنگام ارسال به چاپگر اعمال می‌شود.";
+    }
+
+    private void ApplyPageOrder_Click(object sender, RoutedEventArgs e)
+    {
+        if (PreviewPagesList.SelectedItem is not PreviewPageItem selected) return;
+        if (!int.TryParse(PageOrderText.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var requested) ||
+            requested < 1 || requested > _previewPages.Count)
+        {
+            MessageBox.Show(this, $"شماره ترتیب باید بین ۱ و {_previewPages.Count} باشد.", "شماره ترتیب نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        _previewPages.Move(_previewPages.IndexOf(selected), requested - 1);
+        RefreshPageOrderLabels();
+        PreviewPagesList.SelectedItem = selected;
+        StatusText.Text = $"صفحه به جایگاه {requested} منتقل شد.";
+    }
+
+    private void RefreshPageOrderLabels()
+    {
+        for (var index = 0; index < _previewPages.Count; index++)
+            _previewPages[index].OrderNumber = index + 1;
+        PreviewPagesList.Items.Refresh();
+        UpdateSelectedPagesInfo();
+    }
+
+    private void PreviewPagesList_PreviewMouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e) =>
+        _dragStartPoint = e.GetPosition(PreviewPagesList);
+
+    private void PreviewPagesList_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        if (e.LeftButton != System.Windows.Input.MouseButtonState.Pressed) return;
+        var position = e.GetPosition(PreviewPagesList);
+        var delta = position - _dragStartPoint;
+        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        if (PreviewPagesList.SelectedItem is PreviewPageItem item)
+            System.Windows.DragDrop.DoDragDrop(PreviewPagesList, item, System.Windows.DragDropEffects.Move);
+    }
+
+    private void PreviewPagesList_DragOver(object sender, System.Windows.DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(typeof(PreviewPageItem))
+            ? System.Windows.DragDropEffects.Move
+            : System.Windows.DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void PreviewPagesList_Drop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(typeof(PreviewPageItem)) ||
+            e.Data.GetData(typeof(PreviewPageItem)) is not PreviewPageItem dragged) return;
+        var target = e.OriginalSource as System.Windows.DependencyObject;
+        while (target is not null && target is not System.Windows.Controls.ListBoxItem)
+            target = System.Windows.Media.VisualTreeHelper.GetParent(target);
+        var targetIndex = target is System.Windows.Controls.ListBoxItem listItem
+            ? PreviewPagesList.ItemContainerGenerator.IndexFromContainer(listItem)
+            : _previewPages.Count - 1;
+        var sourceIndex = _previewPages.IndexOf(dragged);
+        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return;
+        _previewPages.Move(sourceIndex, targetIndex);
+        RefreshPageOrderLabels();
+        PreviewPagesList.SelectedItem = dragged;
+        StatusText.Text = "صفحه با کشیدن و رها کردن جابه‌جا شد.";
+    }
+
+    private void PageSelectionText_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        UpdateSelectedPagesInfo();
+
+    private void ParityCombo_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
+        UpdateSelectedPagesInfo();
+
+    private void UpdateSelectedPagesInfo()
+    {
+        if (SelectedPagesInfo is null) return;
+        if (_previewPages.Count == 0)
+        {
+            SelectedPagesInfo.Text = "صفحات انتخاب‌شده: ۰";
+            return;
+        }
+        try
+        {
+            var count = ReadSelectedPages(PageSelectionText.Text).Count;
+            SelectedPagesInfo.Text = $"انتخاب‌شده: {count:N0} از {_pageCount:N0} صفحه";
+        }
+        catch
+        {
+            SelectedPagesInfo.Text = "محدوده انتخاب صفحه نامعتبر است";
+        }
     }
 
 
     private IReadOnlyList<int> ReadSelectedPages(string text)
     {
-        if (string.IsNullOrWhiteSpace(text))
-            return _previewPages.Select(page => page.SourcePageNumber).ToArray();
-
         var selectedPositions = new SortedSet<int>();
-        foreach (var token in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            for (var position = 1; position <= _previewPages.Count; position++)
+                selectedPositions.Add(position);
+        }
+        foreach (var token in (text ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = token.Split('-', StringSplitOptions.TrimEntries);
             if (parts.Length is < 1 or > 2 ||
@@ -625,19 +743,18 @@ public partial class PrintJobPreparationWindow : Window
         return value;
     }
 
-    private sealed class PreviewPageItem(int sourcePageNumber)
+    private sealed class PreviewPageItem(int sourcePageNumber, int orderNumber)
     {
         public int SourcePageNumber { get; } = sourcePageNumber;
-        public string DisplayName => $"صفحه {SourcePageNumber}";
+        public int OrderNumber { get; set; } = orderNumber;
+        public string DisplayName => $"ترتیب {OrderNumber}  |  صفحه منبع {SourcePageNumber}";
     }
 
     private void DeleteTemporaryPdf()
     {
-        if (_temporaryPdfPath is null) return;
-        try { if (File.Exists(_temporaryPdfPath)) File.Delete(_temporaryPdfPath); }
-        catch (IOException) { /* Temporary files can be cleaned up on the next application start. */ }
-        catch (UnauthorizedAccessException) { /* Do not block closing the print window. */ }
-        _temporaryPdfPath = null;
+        foreach (var path in _temporaryPdfPaths)
+            TryDeleteFile(path);
+        _temporaryPdfPaths.Clear();
     }
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
