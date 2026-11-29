@@ -4,7 +4,7 @@ using System.Windows.Threading;
 
 namespace PrintManager.Desktop;
 
-public partial class App : Application
+public partial class App : System.Windows.Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -22,11 +22,11 @@ public partial class App : Application
     private static void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         WriteCrashLog("DispatcherUnhandledException", e.Exception);
-        MessageBox.Show(
+        System.Windows.MessageBox.Show(
             "یک خطای پیش‌بینی‌نشده رخ داد. گزارش خطا در پوشه PrintManager\\Logs ذخیره شد.\n\n" + e.Exception.Message,
             "خطای برنامه",
-            MessageBoxButton.OK,
-            MessageBoxImage.Error);
+            System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Error);
         e.Handled = true;
     }
 
