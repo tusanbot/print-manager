@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using Microsoft.Win32;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 using MessageBox = System.Windows.MessageBox;
@@ -162,9 +161,9 @@ public partial class ToolsWindow : Window
 
         if (points.Length > 1)
         {
-            var line = new Polyline
+            var line = new System.Windows.Shapes.Polyline
             {
-                Stroke = Brushes.LimeGreen,
+                Stroke = System.Windows.Media.Brushes.LimeGreen,
                 StrokeThickness = 2,
                 Points = new PointCollection(points)
             };
@@ -174,12 +173,12 @@ public partial class ToolsWindow : Window
 
         for (var index = 0; index < points.Length; index++)
         {
-            var marker = new Ellipse
+            var marker = new System.Windows.Shapes.Ellipse
             {
                 Width = 13,
                 Height = 13,
-                Fill = Brushes.Yellow,
-                Stroke = Brushes.Black,
+                Fill = System.Windows.Media.Brushes.Yellow,
+                Stroke = System.Windows.Media.Brushes.Black,
                 StrokeThickness = 1.5,
                 ToolTip = $"گوشه {index + 1}"
             };
