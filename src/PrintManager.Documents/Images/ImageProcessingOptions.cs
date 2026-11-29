@@ -30,8 +30,6 @@ public sealed record ImageProcessingOptions
     public string PageNumberBackgroundColor { get; init; } = "#CCFFFFFF";
     public double PageNumberFontSize { get; init; } = 24;
     public ImageOverlayPlacement WatermarkPlacement { get; init; } = ImageOverlayPlacement.BottomRight;
-    public double WatermarkFontSize { get; init; } = 24;
-    public string WatermarkColor { get; init; } = "#66000000";
     public IReadOnlyList<ImageMask> Masks { get; init; } = Array.Empty<ImageMask>();
     public int CopiesPerSheet { get; init; } = 1;
     public double GapMm { get; init; } = 3;
