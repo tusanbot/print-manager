@@ -33,22 +33,30 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
-      - name: Publish WPF application
-        run: dotnet publish src/PrintManager.Desktop/PrintManager.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:PublishReadyToRun=false --output ./publish/windows-x64
-      - name: Package application
+      - name: Publish Windows application with external native dependencies
+        run: dotnet publish src/PrintManager.Desktop/PrintManager.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishReadyToRun=false --output ./publish/windows-x64
+      - name: Verify native runtime dependencies
         shell: pwsh
-        run: Compress-Archive -Path ./publish/windows-x64/* -DestinationPath ./PrintManager-win-x64.zip -Force
-      - name: Upload standalone Windows executable
-        uses: actions/upload-artifact@v4
-        with:
-          name: PrintManager-windows-x64-exe
-          path: ./publish/windows-x64/PrintManager.Desktop.exe
-          if-no-files-found: error
-          retention-days: 14
-      - name: Upload Windows package
+        run: |
+          $required = @("libSkiaSharp.dll", "pdfium.dll")
+          $missing = @()
+          foreach ($name in $required) {
+            $found = Get-ChildItem -Path ./publish/windows-x64 -Recurse -File -Filter $name
+            if (-not $found) {
+              $missing += $name
+            } else {
+              Write-Host "$name => $($found.FullName -join ', ')"
+            }
+          }
+          if ($missing.Count -gt 0) {
+            Write-Error "Missing native runtime dependencies: $($missing -join ', ')"
+            Get-ChildItem ./publish/windows-x64 -Recurse -File | Select-Object -ExpandProperty FullName
+            exit 1
+          }
+      - name: Upload complete Windows x64 package
         uses: actions/upload-artifact@v4
         with:
           name: PrintManager-windows-x64
-          path: PrintManager-win-x64.zip
+          path: ./publish/windows-x64/
           if-no-files-found: error
           retention-days: 14
