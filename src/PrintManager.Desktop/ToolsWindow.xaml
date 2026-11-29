@@ -41,6 +41,38 @@
      <StackPanel Grid.Column="0" Margin="12,0"><TextBlock Text="ابعاد و المان‌ها" FontSize="16" FontWeight="Bold" Margin="4"/><TextBlock Text="ابعاد آماده" Margin="4"/><WrapPanel><Button Content="کارت ملی" Click="IdCardSize_Click"/><Button Content="۳×۴" Click="Photo34Size_Click"/><Button Content="۴×۶" Click="Photo46Size_Click"/></WrapPanel><TextBlock Text="عرض خروجی (میلی‌متر)" Margin="4"/><TextBox x:Name="OutputWidthText"/><TextBlock Text="ارتفاع خروجی (میلی‌متر)" Margin="4"/><TextBox x:Name="OutputHeightText"/><TextBlock Text="واترمارک / مهر متنی (پشتیبانی از {date-shamsi})" Margin="4"/><TextBox x:Name="WatermarkText"/><TextBlock Text="قالب شماره صفحه (مثلاً صفحه {page})" Margin="4"/><TextBox x:Name="PageNumberFormat"/><TextBlock Text="شماره شروع" Margin="4"/><TextBox x:Name="PageNumberText" Text="1"/><TextBlock Text="محل شماره" Margin="4"/><ComboBox x:Name="PageNumberPlacementCombo" SelectedIndex="3"><ComboBoxItem Content="بالا چپ"/><ComboBoxItem Content="بالا راست"/><ComboBoxItem Content="پایین چپ"/><ComboBoxItem Content="پایین راست"/><ComboBoxItem Content="وسط"/></ComboBox><TextBlock Text="پس‌زمینه شماره" Margin="4"/><ComboBox x:Name="PageNumberBackgroundCombo" SelectedIndex="0"><ComboBoxItem Content="بدون پس‌زمینه"/><ComboBoxItem Content="دایره‌ای"/><ComboBoxItem Content="مستطیلی"/></ComboBox><TextBlock Text="رنگ شماره / رنگ پس‌زمینه" Margin="4"/><TextBox x:Name="PageNumberColorText" Text="#000000"/><TextBox x:Name="PageNumberBgColorText" Text="#CCFFFFFF"/><TextBlock Text="اندازه فونت شماره" Margin="4"/><TextBox x:Name="PageNumberFontText" Text="24"/><TextBlock Text="محل واترمارک" Margin="4"/><ComboBox x:Name="WatermarkPlacementCombo" SelectedIndex="3"><ComboBoxItem Content="بالا چپ"/><ComboBoxItem Content="بالا راست"/><ComboBoxItem Content="پایین چپ"/><ComboBoxItem Content="پایین راست"/><ComboBoxItem Content="وسط"/></ComboBox><TextBlock Text="رنگ / اندازه واترمارک" Margin="4"/><TextBox x:Name="WatermarkColorText" Text="#66000000"/><TextBox x:Name="WatermarkFontText" Text="24"/><TextBlock Text="ماسک حساس x,y,width,height" Margin="4"/><TextBox x:Name="MaskText"/><TextBlock Text="رنگ ماسک (مشکی یا سفید)" Margin="4"/><TextBox x:Name="MaskColorText" Text="#000000"/><TextBlock Text="تعداد نسخه در برگ A4" Margin="4"/><TextBox x:Name="CopiesPerSheetText" Text="4"/><TextBlock Text="فاصله نسخه‌ها (میلی‌متر)" Margin="4"/><TextBox x:Name="GapText" Text="3"/><CheckBox x:Name="CropMarksCheck" Content="افزودن خط برش"/></StackPanel>
     </Grid></ScrollViewer>
    </TabItem>
+   <TabItem Header="شماره‌گذاری و مهر PDF">
+    <Grid Margin="18">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+     <StackPanel Grid.Column="1" Margin="12">
+      <TextBlock Text="ابزارهای مستقیم PDF" FontSize="18" FontWeight="Bold" Margin="4"/>
+      <TextBlock Text="شماره صفحه، واترمارک و پوشاندن اطلاعات روی خود PDF؛ بدون تبدیل صفحات به تصویر." TextWrapping="Wrap" Foreground="#77778A" Margin="4,4,4,14"/>
+      <Button Content="＋ انتخاب فایل PDF" Click="ChoosePdfOverlay_Click" Background="#6547E8" Foreground="White"/>
+      <TextBlock x:Name="PdfOverlaySourceText" Text="فایلی انتخاب نشده" TextWrapping="Wrap" Margin="5"/>
+      <TextBlock Text="شماره شروع (خالی = بدون شماره‌گذاری)" Margin="4"/><TextBox x:Name="PdfOverlayStartText" Text="1"/>
+      <TextBlock Text="قالب شماره؛ از {page} و {total} استفاده کن" Margin="4"/><TextBox x:Name="PdfOverlayFormatText" Text="صفحه {page} از {total}"/>
+      <TextBlock Text="محل شماره" Margin="4"/>
+      <ComboBox x:Name="PdfOverlayPlacementCombo" SelectedIndex="3">
+       <ComboBoxItem Content="بالا چپ"/><ComboBoxItem Content="بالا راست"/><ComboBoxItem Content="پایین چپ"/><ComboBoxItem Content="پایین راست"/><ComboBoxItem Content="وسط"/>
+      </ComboBox>
+      <TextBlock Text="اندازه و رنگ شماره" Margin="4"/><TextBox x:Name="PdfOverlayFontSizeText" Text="11"/><TextBox x:Name="PdfOverlayColorText" Text="#000000"/>
+     </StackPanel>
+     <StackPanel Grid.Column="0" Margin="12">
+      <TextBlock Text="مهر و سانسور اطلاعات" FontSize="16" FontWeight="Bold" Margin="4"/>
+      <TextBlock Text="متن واترمارک" Margin="4"/><TextBox x:Name="PdfOverlayWatermarkText" ToolTip="مثلاً نسخه بایگانی یا {date-shamsi}"/>
+      <TextBlock Text="محل و اندازه واترمارک" Margin="4"/>
+      <ComboBox x:Name="PdfOverlayWatermarkPlacementCombo" SelectedIndex="4">
+       <ComboBoxItem Content="بالا چپ"/><ComboBoxItem Content="بالا راست"/><ComboBoxItem Content="پایین چپ"/><ComboBoxItem Content="پایین راست"/><ComboBoxItem Content="وسط"/>
+      </ComboBox>
+      <TextBox x:Name="PdfOverlayWatermarkFontText" Text="18"/><TextBox x:Name="PdfOverlayWatermarkColorText" Text="#66000000"/>
+      <TextBlock Text="ماسک مستطیلی x,y,width,height (نسبت ۰ تا ۱)" Margin="4"/>
+      <TextBox x:Name="PdfOverlayMaskText" ToolTip="مثال: 0.1,0.7,0.5,0.1"/>
+      <TextBlock Text="رنگ ماسک" Margin="4"/><TextBox x:Name="PdfOverlayMaskColorText" Text="#000000"/>
+      <Button Content="ساخت نسخه جدید PDF" Click="ApplyPdfOverlay_Click" Background="#6547E8" Foreground="White"/>
+      <TextBlock x:Name="PdfOverlayStatus" TextWrapping="Wrap" Foreground="#77778A" Margin="5"/>
+     </StackPanel>
+    </Grid>
+   </TabItem>
   </TabControl>
  </DockPanel>
 </Window>
