@@ -84,7 +84,7 @@ public sealed class ImageProcessingService
             var cellWidth = (pageWidth - margin * 2 - gap * (columns - 1)) / columns;
             var cellHeight = (pageHeight - margin * 2 - gap * (rows - 1)) / rows;
             using var graphics = XGraphics.FromPdfPage(page);
-            using var pen = new XPen(XColors.Black, 0.45);
+            var pen = new XPen(XColors.Black, 0.45);
             const double mark = 7;
             for (var index = 0; index < placements; index++)
             {
