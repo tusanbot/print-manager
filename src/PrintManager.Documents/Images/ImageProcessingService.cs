@@ -43,50 +43,79 @@ public sealed class ImageProcessingService
     }
 
 
-    public void CreateA4ContactSheet(string sourcePath, string outputPath, int copies, double gapMm, bool cropMarks)
+    public void CreateA4ContactSheet(string sourcePath, string outputPath, int copies, double gapMm, bool cropMarks) =>
+        CreateA4ContactSheet([sourcePath], outputPath, copies, gapMm, cropMarks);
+
+    /// <summary>Creates one A4 sheet containing each selected image the requested number of times.</summary>
+    public void CreateA4ContactSheet(IEnumerable<string> sourcePaths, string outputPath, int copiesPerImage, double gapMm, bool cropMarks)
     {
-        if (copies is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(copies));
-        if (!double.IsFinite(gapMm) || gapMm is < 0 or > 50) throw new ArgumentOutOfRangeException(nameof(gapMm));
-        if (File.Exists(outputPath)) throw new IOException("Output file already exists.");
-        using var image = XImage.FromFile(sourcePath);
-        using var document = new PdfDocument();
-        var page = document.AddPage();
-        page.Size = PdfSharp.PageSize.A4;
-        const double pageWidth = 595.276;
-        const double pageHeight = 841.89;
-        const double margin = 24;
-        var columns = (int)Math.Ceiling(Math.Sqrt(copies));
-        var rows = (int)Math.Ceiling((double)copies / columns);
-        var gap = gapMm * 72d / 25.4d;
-        var cellWidth = (pageWidth - margin * 2 - gap * (columns - 1)) / columns;
-        var cellHeight = (pageHeight - margin * 2 - gap * (rows - 1)) / rows;
-        var scale = Math.Min(cellWidth / image.PointWidth, cellHeight / image.PointHeight);
-        var drawWidth = image.PointWidth * scale;
-        var drawHeight = image.PointHeight * scale;
-        using var graphics = XGraphics.FromPdfPage(page);
-        for (var index = 0; index < copies; index++)
+        ArgumentNullException.ThrowIfNull(sourcePaths);
+        var paths = sourcePaths.Select(path =>
         {
-            var column = index % columns;
-            var row = index / columns;
-            var cellX = margin + column * (cellWidth + gap);
-            var cellY = margin + row * (cellHeight + gap);
-            var x = cellX + (cellWidth - drawWidth) / 2;
-            var y = cellY + (cellHeight - drawHeight) / 2;
-            graphics.DrawImage(image, x, y, drawWidth, drawHeight);
-            if (!cropMarks) continue;
-            var pen = new XPen(XColors.Black, 0.45);
+            ArgumentException.ThrowIfNullOrWhiteSpace(path);
+            var fullPath = Path.GetFullPath(path);
+            if (!File.Exists(fullPath)) throw new FileNotFoundException("A contact-sheet image was not found.", fullPath);
+            return fullPath;
+        }).ToArray();
+        if (paths.Length == 0) throw new ArgumentException("Select at least one image.", nameof(sourcePaths));
+        if (paths.Distinct(StringComparer.OrdinalIgnoreCase).Count() != paths.Length)
+            throw new ArgumentException("The same image cannot be included more than once.", nameof(sourcePaths));
+        if (copiesPerImage is < 1 or > 100 || paths.Length * copiesPerImage > 100)
+            throw new ArgumentOutOfRangeException(nameof(copiesPerImage), "The sheet can contain at most 100 image placements.");
+        if (!double.IsFinite(gapMm) || gapMm is < 0 or > 50) throw new ArgumentOutOfRangeException(nameof(gapMm));
+        var fullOutput = Path.GetFullPath(outputPath);
+        if (paths.Contains(fullOutput, StringComparer.OrdinalIgnoreCase)) throw new IOException("Output must not overwrite a source image.");
+        if (File.Exists(fullOutput)) throw new IOException("Output file already exists.");
+
+        var images = new List<XImage>(paths.Length);
+        try
+        {
+            foreach (var path in paths) images.Add(XImage.FromFile(path));
+            using var document = new PdfDocument();
+            var page = document.AddPage();
+            page.Size = PdfSharp.PageSize.A4;
+            const double pageWidth = 595.276;
+            const double pageHeight = 841.89;
+            const double margin = 24;
+            var placements = paths.Length * copiesPerImage;
+            var columns = (int)Math.Ceiling(Math.Sqrt(placements));
+            var rows = (int)Math.Ceiling((double)placements / columns);
+            var gap = gapMm * 72d / 25.4d;
+            var cellWidth = (pageWidth - margin * 2 - gap * (columns - 1)) / columns;
+            var cellHeight = (pageHeight - margin * 2 - gap * (rows - 1)) / rows;
+            using var graphics = XGraphics.FromPdfPage(page);
+            using var pen = new XPen(XColors.Black, 0.45);
             const double mark = 7;
-            graphics.DrawLine(pen, x - mark, y, x - 2, y);
-            graphics.DrawLine(pen, x, y - mark, x, y - 2);
-            graphics.DrawLine(pen, x + drawWidth + 2, y, x + drawWidth + mark, y);
-            graphics.DrawLine(pen, x + drawWidth, y - mark, x + drawWidth, y - 2);
-            graphics.DrawLine(pen, x - mark, y + drawHeight, x - 2, y + drawHeight);
-            graphics.DrawLine(pen, x, y + drawHeight + 2, x, y + drawHeight + mark);
-            graphics.DrawLine(pen, x + drawWidth + 2, y + drawHeight, x + drawWidth + mark, y + drawHeight);
-            graphics.DrawLine(pen, x + drawWidth, y + drawHeight + 2, x + drawWidth, y + drawHeight + mark);
+            for (var index = 0; index < placements; index++)
+            {
+                var image = images[index / copiesPerImage];
+                var scale = Math.Min(cellWidth / image.PointWidth, cellHeight / image.PointHeight);
+                var drawWidth = image.PointWidth * scale;
+                var drawHeight = image.PointHeight * scale;
+                var column = index % columns;
+                var row = index / columns;
+                var cellX = margin + column * (cellWidth + gap);
+                var cellY = margin + row * (cellHeight + gap);
+                var x = cellX + (cellWidth - drawWidth) / 2;
+                var y = cellY + (cellHeight - drawHeight) / 2;
+                graphics.DrawImage(image, x, y, drawWidth, drawHeight);
+                if (!cropMarks) continue;
+                graphics.DrawLine(pen, x - mark, y, x - 2, y);
+                graphics.DrawLine(pen, x, y - mark, x, y - 2);
+                graphics.DrawLine(pen, x + drawWidth + 2, y, x + drawWidth + mark, y);
+                graphics.DrawLine(pen, x + drawWidth, y - mark, x + drawWidth, y - 2);
+                graphics.DrawLine(pen, x - mark, y + drawHeight, x - 2, y + drawHeight);
+                graphics.DrawLine(pen, x, y + drawHeight + 2, x, y + drawHeight + mark);
+                graphics.DrawLine(pen, x + drawWidth + 2, y + drawHeight, x + drawWidth + mark, y + drawHeight);
+                graphics.DrawLine(pen, x + drawWidth, y + drawHeight + 2, x + drawWidth, y + drawHeight + mark);
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(fullOutput)!);
+            document.Save(fullOutput);
         }
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
-        document.Save(outputPath);
+        finally
+        {
+            foreach (var image in images) image.Dispose();
+        }
     }
 
     private static SKBitmap ResizeToMillimetres(SKBitmap source, ImageProcessingOptions options)
