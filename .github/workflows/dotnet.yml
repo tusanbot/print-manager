@@ -34,10 +34,17 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Publish WPF application
-        run: dotnet publish src/PrintManager.Desktop/PrintManager.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishReadyToRun=false --output ./publish/windows-x64
+        run: dotnet publish src/PrintManager.Desktop/PrintManager.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:PublishReadyToRun=false --output ./publish/windows-x64
       - name: Package application
         shell: pwsh
         run: Compress-Archive -Path ./publish/windows-x64/* -DestinationPath ./PrintManager-win-x64.zip -Force
+      - name: Upload standalone Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrintManager-windows-x64-exe
+          path: ./publish/windows-x64/PrintManager.Desktop.exe
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload Windows package
         uses: actions/upload-artifact@v4
         with:
