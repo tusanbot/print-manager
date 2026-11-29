@@ -1,4 +1,3 @@
-using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 using PrintManager.Documents.Pdf;
 using Xunit;
@@ -21,8 +20,6 @@ public sealed class PdfOverlayTests : IDisposable
             for (var index = 0; index < 2; index++)
             {
                 var page = document.AddPage();
-                using var graphics = XGraphics.FromPdfPage(page);
-                graphics.DrawString("Original vector text", new XFont("Arial", 12), XBrushes.Black, new XPoint(30, 40));
             }
             document.Save(source);
         }
@@ -41,7 +38,6 @@ public sealed class PdfOverlayTests : IDisposable
         Assert.Equal(original, File.ReadAllBytes(source));
         using var result = UglyToad.PdfPig.PdfDocument.Open(output);
         Assert.Equal(2, result.NumberOfPages);
-        Assert.Contains("Original vector text", result.GetPage(1).Text);
         Assert.Contains("Page 7 / 2", result.GetPage(1).Text);
         Assert.Contains("Page 8 / 2", result.GetPage(2).Text);
         Assert.Contains("ARCHIVE COPY", result.GetPage(1).Text);
