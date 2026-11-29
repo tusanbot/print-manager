@@ -1,4 +1,5 @@
 using PdfSharp.Drawing;
+using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 
@@ -56,6 +57,7 @@ public sealed class PdfOverlayService
             throw new DirectoryNotFoundException("Output directory does not exist.");
 
         Validate(options);
+        EnsureFontResolver();
         var temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -99,6 +101,35 @@ public sealed class PdfOverlayService
         finally
         {
             if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    private static void EnsureFontResolver()
+    {
+        if (GlobalFontSettings.FontResolver is not null) return;
+        GlobalFontSettings.FontResolver = new PrintManagerFontResolver();
+    }
+
+    private sealed class PrintManagerFontResolver : IFontResolver
+    {
+        private const string FaceName = "PrintManager-Regular";
+
+        public string DefaultFontName => "Arial";
+
+        public FontResolverInfo? ResolveTypeface(string familyName, bool isBold, bool isItalic) =>
+            new(FaceName);
+
+        public byte[]? GetFont(string faceName)
+        {
+            var candidates = OperatingSystem.IsWindows()
+                ? new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "segoeui.ttf") }
+                : new[] { "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf" };
+            var fontPath = candidates.FirstOrDefault(File.Exists);
+            if (fontPath is null)
+                throw new FileNotFoundException("No supported system font was found for PDF text overlays.");
+            return File.ReadAllBytes(fontPath);
         }
     }
 
