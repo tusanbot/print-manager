@@ -259,22 +259,39 @@ public partial class ToolsWindow : Window
 
     private void CreateContactSheet_Click(object sender, RoutedEventArgs e)
     {
-        string? editedPath = null;
+        var editedPaths = new List<string>();
         try
         {
-            if (_imagePaths.Count == 0) throw new InvalidOperationException("ابتدا یک تصویر انتخاب کنید.");
-            var directory = Path.GetDirectoryName(_imagePaths[0])!;
-            editedPath = Path.Combine(Path.GetTempPath(), "PrintManager", "contact-" + Guid.NewGuid().ToString("N") + ".png");
-            Directory.CreateDirectory(Path.GetDirectoryName(editedPath)!);
-            _imageProcessor.Process(_imagePaths[0], editedPath, ReadImageOptions(0));
-            var output = Path.Combine(directory, Path.GetFileNameWithoutExtension(_imagePaths[0]) + "-A4-multiple.pdf");
-            if (File.Exists(output)) output = Path.Combine(directory, Path.GetFileNameWithoutExtension(output) + "-" + Guid.NewGuid().ToString("N")[..6] + ".pdf");
-            _imageProcessor.CreateA4ContactSheet(editedPath, output, ReadInt(CopiesPerSheetText.Text, "تعداد نسخه"),
+            if (_imagePaths.Count == 0) throw new InvalidOperationException("ابتدا حداقل یک تصویر انتخاب کنید.");
+            var directory = Path.Combine(Path.GetDirectoryName(_imagePaths[0])!, "PrintManager-Edited");
+            Directory.CreateDirectory(directory);
+            for (var index = 0; index < _imagePaths.Count; index++)
+            {
+                var editedPath = Path.Combine(Path.GetTempPath(), "PrintManager",
+                    "contact-" + Guid.NewGuid().ToString("N") + ".png");
+                Directory.CreateDirectory(Path.GetDirectoryName(editedPath)!);
+                _imageProcessor.Process(_imagePaths[index], editedPath, ReadImageOptions(index));
+                editedPaths.Add(editedPath);
+            }
+
+            var output = Path.Combine(directory, Path.GetFileNameWithoutExtension(_imagePaths[0]) + "-A4-contact-sheet.pdf");
+            if (File.Exists(output))
+                output = Path.Combine(directory, Path.GetFileNameWithoutExtension(output) + "-" + Guid.NewGuid().ToString("N")[..6] + ".pdf");
+            var copies = ReadInt(CopiesPerSheetText.Text, "تعداد نسخه");
+            _imageProcessor.CreateA4ContactSheet(editedPaths, output, copies,
                 ReadDouble(GapText.Text, "فاصله"), CropMarksCheck.IsChecked == true);
-            ImageStatus.Text = $"برگ A4 آماده شد: {output}";
+            ImageStatus.Text = $"برگ A4 از {_imagePaths.Count} تصویر و {checked(_imagePaths.Count * copies)} جایگاه ساخته شد: {output}";
         }
-        catch (Exception ex) { ImageStatus.Text = ex.Message; MessageBox.Show(this, ex.Message, "ساخت برگ چندتایی", MessageBoxButton.OK, MessageBoxImage.Warning); }
-        finally { if (editedPath is not null && File.Exists(editedPath)) File.Delete(editedPath); }
+        catch (Exception ex)
+        {
+            ImageStatus.Text = ex.Message;
+            MessageBox.Show(this, ex.Message, "ساخت برگ چندتایی", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            foreach (var path in editedPaths)
+                if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     private static double[]? ParseNumbers(string text, int count, string field)
