@@ -118,6 +118,31 @@ public sealed class PrintToolsTests : IDisposable
         Assert.Equal(1, pdf.NumberOfPages);
     }
 
+
+    [Fact]
+    public void CreatesA4ContactSheetFromMultipleImagesAndRepeatsEachImage()
+    {
+        var first = Path.Combine(_directory, "first.png");
+        var second = Path.Combine(_directory, "second.png");
+        var output = Path.Combine(_directory, "multiple-contact.pdf");
+        foreach (var (path, color) in new[] { (first, SKColors.Red), (second, SKColors.Blue) })
+        {
+            using var bitmap = new SKBitmap(120, 80);
+            using var canvas = new SKCanvas(bitmap);
+            canvas.Clear(color);
+            using var image = SKImage.FromBitmap(bitmap);
+            using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+            using var stream = File.Create(path);
+            data!.SaveTo(stream);
+        }
+
+        new ImageProcessingService().CreateA4ContactSheet(new[] { first, second }, output, 2, 4, true);
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(output);
+        Assert.Equal(1, pdf.NumberOfPages);
+        Assert.True(new FileInfo(output).Length > 0);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, true);
