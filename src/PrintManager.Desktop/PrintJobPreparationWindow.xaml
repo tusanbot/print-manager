@@ -1,158 +1,250 @@
 <Window x:Class="PrintManager.Desktop.PrintJobPreparationWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="مدیریت چاپ" Height="940" Width="1440" MinHeight="760" MinWidth="1120"
-        WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="#F4F7FB">
+        Title="چاپ‌یار | مدیریت چاپ" Height="960" Width="1480" MinHeight="760" MinWidth="1120"
+        WindowStartupLocation="CenterScreen" FlowDirection="RightToLeft" Background="#F5F5FA">
     <Window.Resources>
+        <SolidColorBrush x:Key="Ink" Color="#171827"/>
+        <SolidColorBrush x:Key="Muted" Color="#777B8C"/>
+        <SolidColorBrush x:Key="Line" Color="#E8E8F0"/>
+        <SolidColorBrush x:Key="Accent" Color="#6547E8"/>
+        <SolidColorBrush x:Key="AccentSoft" Color="#F0EDFF"/>
         <Style TargetType="Button">
-            <Setter Property="Padding" Value="13,8"/><Setter Property="Margin" Value="3"/>
-            <Setter Property="MinHeight" Value="36"/><Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="14,9"/><Setter Property="Margin" Value="3"/>
+            <Setter Property="MinHeight" Value="38"/><Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="BorderThickness" Value="0"/><Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Background" Value="#E8EEF8"/><Setter Property="Foreground" Value="#20324F"/>
+            <Setter Property="Background" Value="#F0EFF7"/><Setter Property="Foreground" Value="#37364A"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.84"/></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Bd" Property="Opacity" Value="0.68"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.45"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
         </Style>
         <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="9,7"/><Setter Property="Margin" Value="3"/>
-            <Setter Property="BorderBrush" Value="#D9E2EF"/><Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Background" Value="White"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Padding" Value="11,8"/><Setter Property="Margin" Value="3"/>
+            <Setter Property="BorderBrush" Value="#E4E3ED"/><Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="#FCFCFE"/><Setter Property="Foreground" Value="#242438"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
         <Style TargetType="ComboBox">
-            <Setter Property="Padding" Value="7,5"/><Setter Property="Margin" Value="3"/><Setter Property="MinHeight" Value="34"/>
+            <Setter Property="Padding" Value="8,6"/><Setter Property="Margin" Value="3"/>
+            <Setter Property="MinHeight" Value="36"/><Setter Property="BorderBrush" Value="#E4E3ED"/>
+            <Setter Property="Background" Value="#FCFCFE"/>
+        </Style>
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#343449"/><Setter Property="Margin" Value="5,8"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+        </Style>
+        <Style TargetType="ListBox">
+            <Setter Property="BorderThickness" Value="0"/><Setter Property="Background" Value="Transparent"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value><Style TargetType="ListBoxItem">
+                    <Setter Property="Padding" Value="12,11"/><Setter Property="Margin" Value="2,3"/>
+                    <Setter Property="Background" Value="#FAFAFD"/><Setter Property="Foreground" Value="#333348"/>
+                    <Setter Property="BorderBrush" Value="#EEEEF4"/><Setter Property="BorderThickness" Value="1"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#F0EDFF"/>
+                                <Setter TargetName="ItemBorder" Property="BorderBrush" Value="#CFC5FF"/>
+                                <Setter Property="Foreground" Value="#5035C8"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ItemBorder" Property="BorderBrush" Value="#BFB3FF"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate></Setter.Value></Setter>
+                </Style></Setter.Value>
+            </Setter>
         </Style>
         <Style TargetType="GroupBox">
-            <Setter Property="Padding" Value="10"/><Setter Property="Margin" Value="6"/>
-            <Setter Property="BorderBrush" Value="#DCE5F0"/><Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#243B5A"/><Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12"/><Setter Property="Margin" Value="6"/>
+            <Setter Property="BorderBrush" Value="#E8E7EF"/><Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="#29283B"/><Setter Property="FontWeight" Value="Bold"/>
         </Style>
     </Window.Resources>
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Padding="26,20" Background="#142744">
+    <DockPanel LastChildFill="True">
+        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#ECEBF2" BorderThickness="0,0,0,1" Padding="26,14">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="مدیریت چاپ" FontSize="27" FontWeight="Bold" Foreground="White"/>
-                    <TextBlock Text="فایل‌ها را وارد کنید، ترتیب صفحات را تنظیم کنید و مستقیم به چاپگر بفرستید."
-                               Foreground="#C7D4E8" FontSize="13" Margin="0,5,0,0"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Background="#6547E8" CornerRadius="9" Width="34" Height="34" Margin="0,0,10,0">
+                            <TextBlock Text="▣" Foreground="White" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="چاپ‌یار" FontSize="19" FontWeight="Bold" Foreground="#242338" VerticalAlignment="Center"/>
+                        <TextBlock Text="  /  میز کار چاپ" FontSize="13" Foreground="#858496" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="فایل‌ها را مرتب کن، بعد مستقیم چاپ بگیر." FontSize="13" Foreground="#858496" Margin="44,4,0,0"/>
                 </StackPanel>
-                <Border Grid.Column="1" Background="#1F3C62" CornerRadius="12" Padding="14,9" VerticalAlignment="Center">
-                    <TextBlock Text="صف چاپ محلی ویندوز" Foreground="#E6F0FF" FontWeight="SemiBold"/>
+                <Border Grid.Column="1" Background="#F1EEFF" CornerRadius="20" Padding="13,8" VerticalAlignment="Center">
+                    <TextBlock Text="PDF  ·  JPG  ·  PNG" Foreground="#5B43CE" FontWeight="SemiBold" FontSize="12"/>
                 </Border>
             </Grid>
         </Border>
-        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#DCE5F0" BorderThickness="0,1,0,0" Padding="18,12">
+        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#E9E8F0" BorderThickness="0,1,0,0" Padding="18,11">
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock x:Name="StatusText" Text="فایل‌های PDF یا تصاویر را انتخاب کنید تا سفارش چاپ آماده شود."
-                           Foreground="#52647D" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock x:Name="StatusText" Text="برای شروع، فایل‌های موردنظر را به صف چاپ اضافه کنید."
+                           Foreground="#77778A" VerticalAlignment="Center" TextWrapping="Wrap" Margin="8,0"/>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button Content="پیش‌نمایش برگه چاپ" Click="PreviewPrintLayout_Click"/>
-                    <Button Content="اعتبارسنجی" Click="Validate_Click"/>
-                    <Button Content="چاپ در چاپگر…" Click="Print_Click" Background="#2563EB" Foreground="White" Padding="20,9"/>
+                    <Button Content="پیش‌نمایش برگه" Click="PreviewPrintLayout_Click"/>
+                    <Button Content="بررسی تنظیمات" Click="Validate_Click"/>
+                    <Button Content="▶  ارسال به چاپگر" Click="Print_Click" Background="#6547E8" Foreground="White" Padding="22,10"/>
                 </StackPanel>
             </Grid>
         </Border>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <Grid Margin="18">
-                <Grid.ColumnDefinitions><ColumnDefinition Width="370"/><ColumnDefinition Width="*"/><ColumnDefinition Width="330"/></Grid.ColumnDefinitions>
+            <Grid Margin="18,16,18,22">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="330"/><ColumnDefinition Width="*"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
-                    <GroupBox Header="۱. فایل‌های سفارش چاپ">
+                    <GroupBox Header="فایل‌های سفارش">
                         <StackPanel>
-                            <Button Content="＋ انتخاب فایل‌ها (PDF، JPG، PNG)" Click="ChoosePdf_Click"
-                                    Background="#2563EB" Foreground="White" FontSize="14" Padding="12,12"/>
-                            <TextBlock Text="می‌توانید چند PDF و تصویر را هم‌زمان انتخاب کنید."
-                                       Foreground="#64748B" Margin="6,5,6,8" TextWrapping="Wrap"/>
-                            <TextBox x:Name="PathText" IsReadOnly="True" MinHeight="62" TextWrapping="Wrap" VerticalContentAlignment="Top"/>
-                            <TextBlock x:Name="DocumentInfo" Margin="7,8,7,4" Foreground="#334A68" TextWrapping="Wrap"/>
+                            <Button Content="＋   انتخاب فایل‌ها" Click="ChoosePdf_Click" Background="#6547E8" Foreground="White"
+                                    FontSize="14" Padding="14,13" Margin="2,4,2,8"/>
+                            <TextBlock Text="چند فایل PDF و تصویر را با هم انتخاب کن." Foreground="#858496"
+                                       FontSize="12" Margin="5,0,5,8" TextWrapping="Wrap"/>
+                            <Border Background="#F8F7FC" BorderBrush="#EAE8F3" BorderThickness="1" CornerRadius="10" Padding="9">
+                                <TextBox x:Name="PathText" IsReadOnly="True" MinHeight="58" TextWrapping="Wrap"
+                                         VerticalContentAlignment="Top" Background="Transparent" BorderThickness="0"
+                                         ToolTip="فایل‌های اضافه‌شده به سفارش"/>
+                            </Border>
+                            <TextBlock x:Name="DocumentInfo" Margin="7,10,7,5" Foreground="#514E69"
+                                       FontSize="12" TextWrapping="Wrap"/>
+                            <WrapPanel Margin="2,7,2,0">
+                                <Border Background="#FCE9E9" CornerRadius="6" Padding="7,4" Margin="2">
+                                    <TextBlock Text="PDF" Foreground="#C83C45" FontWeight="Bold" FontSize="11"/>
+                                </Border>
+                                <Border Background="#FFF0DC" CornerRadius="6" Padding="7,4" Margin="2">
+                                    <TextBlock Text="JPG" Foreground="#C87517" FontWeight="Bold" FontSize="11"/>
+                                </Border>
+                                <Border Background="#E6F0FF" CornerRadius="6" Padding="7,4" Margin="2">
+                                    <TextBlock Text="PNG" Foreground="#2866C7" FontWeight="Bold" FontSize="11"/>
+                                </Border>
+                            </WrapPanel>
                         </StackPanel>
                     </GroupBox>
-                    <GroupBox Header="۲. ترتیب صفحات">
+                    <GroupBox Header="صفحه‌ها و ترتیب چاپ">
                         <StackPanel>
-                            <TextBlock Text="صفحه‌ها را با ماوس بکشید یا از دکمه‌های بالا و پایین استفاده کنید."
-                                       Foreground="#64748B" TextWrapping="Wrap" Margin="5,2,5,8"/>
+                            <TextBlock Text="با کشیدن صفحه‌ها ترتیب را عوض کن؛ یا یک صفحه را انتخاب و جایگاهش را دستی وارد کن."
+                                       Foreground="#858496" FontSize="12" TextWrapping="Wrap" Margin="4,0,4,8"/>
                             <ListBox x:Name="PreviewPagesList" DisplayMemberPath="DisplayName"
-                                     SelectionChanged="PreviewPagesList_SelectionChanged" MinHeight="300" MaxHeight="430"
+                                     SelectionChanged="PreviewPagesList_SelectionChanged" MinHeight="270" MaxHeight="390"
                                      AllowDrop="True" PreviewMouseLeftButtonDown="PreviewPagesList_PreviewMouseLeftButtonDown"
                                      PreviewMouseMove="PreviewPagesList_PreviewMouseMove"
-                                     DragOver="PreviewPagesList_DragOver" Drop="PreviewPagesList_Drop"
-                                     BorderBrush="#DCE5F0" Background="#FBFCFE"/>
-                            <WrapPanel Margin="0,8,0,0">
-                                <Button Content="↑ بالا" Click="MovePreviewPageUp_Click"/>
-                                <Button Content="↓ پایین" Click="MovePreviewPageDown_Click"/>
+                                     DragOver="PreviewPagesList_DragOver" Drop="PreviewPagesList_Drop"/>
+                            <WrapPanel Margin="0,7,0,0">
+                                <Button Content="↑ انتقال به بالا" Click="MovePreviewPageUp_Click"/>
+                                <Button Content="↓ انتقال به پایین" Click="MovePreviewPageDown_Click"/>
                             </WrapPanel>
-                            <TextBlock Text="انتقال مستقیم به جایگاه" Foreground="#52647D" Margin="5,8,5,0"/>
+                            <TextBlock Text="انتقال به جایگاه شماره" Foreground="#77778A" FontSize="12" Margin="5,9,5,0"/>
                             <DockPanel>
-                                <Button DockPanel.Dock="Left" Content="اعمال شماره" Click="ApplyPageOrder_Click"/>
-                                <TextBox x:Name="PageOrderText" Width="90" Text="1"/>
+                                <Button DockPanel.Dock="Left" Content="اعمال" Click="ApplyPageOrder_Click"
+                                        Background="#F0EDFF" Foreground="#5B43CE"/>
+                                <TextBox x:Name="PageOrderText" Width="82" Text="1"/>
                             </DockPanel>
                         </StackPanel>
                     </GroupBox>
                 </StackPanel>
                 <StackPanel Grid.Column="1">
-                    <GroupBox Header="پیش‌نمایش صفحه انتخاب‌شده">
-                        <Border Background="#EAF0F8" CornerRadius="10" Padding="12" MinHeight="430">
-                            <DockPanel>
-                                <TextBlock x:Name="PreviewPageLabel" DockPanel.Dock="Top"
-                                           Text="پس از انتخاب فایل، پیش‌نمایش صفحه نمایش داده می‌شود."
-                                           Foreground="#52647D" Margin="4,0,4,10"/>
-                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                                    <Image x:Name="PagePreviewImage" Stretch="Uniform" MaxHeight="620" MaxWidth="820" HorizontalAlignment="Center"/>
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                    </GroupBox>
-                    <GroupBox Header="انتخاب صفحات برای چاپ">
+                    <Border Background="White" BorderBrush="#E8E7EF" BorderThickness="1" CornerRadius="15" Padding="16" Margin="6">
+                        <DockPanel>
+                            <Grid DockPanel.Dock="Top" Margin="2,0,2,12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="پیش‌نمایش صفحه" FontSize="17" FontWeight="Bold" Foreground="#27263A"/>
+                                    <TextBlock Text="صفحه را ببین و شماره چاپ آن را کنترل کن." FontSize="12" Foreground="#858496" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Border Grid.Column="1" Background="#F0EDFF" CornerRadius="8" Padding="9,6" VerticalAlignment="Center">
+                                    <TextBlock Text="LIVE PREVIEW" FontSize="10" Foreground="#6547E8" FontWeight="Bold"/>
+                                </Border>
+                            </Grid>
+                            <Border Background="#F1F1F6" CornerRadius="12" Padding="14" MinHeight="440">
+                                <DockPanel>
+                                    <TextBlock x:Name="PreviewPageLabel" DockPanel.Dock="Top"
+                                               Text="پس از انتخاب فایل، پیش‌نمایش صفحه اینجا نمایش داده می‌شود."
+                                               Foreground="#69697B" FontSize="12" Margin="4,0,4,10"/>
+                                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                        <Image x:Name="PagePreviewImage" Stretch="Uniform" MaxHeight="650" MaxWidth="900" HorizontalAlignment="Center"/>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                        </DockPanel>
+                    </Border>
+                    <Border Background="White" BorderBrush="#E8E7EF" BorderThickness="1" CornerRadius="15" Padding="16" Margin="6">
                         <StackPanel>
-                            <TextBlock Text="شماره‌ها بر اساس ترتیب فعلی فهرست هستند؛ نمونه: ۱، ۳، ۵-۷. خالی گذاشتن یعنی همه صفحات."
-                                       Foreground="#64748B" TextWrapping="Wrap" Margin="5,2,5,6"/>
-                            <TextBox x:Name="PageSelectionText" Text="" TextChanged="PageSelectionText_TextChanged" ToolTip="مانند 1,3,5-7"/>
-                            <DockPanel Margin="4,4,4,0">
+                            <TextBlock Text="انتخاب صفحات برای چاپ" FontSize="16" FontWeight="Bold" Foreground="#27263A"/>
+                            <TextBlock Text="شماره‌ها بر اساس ترتیب فعلی صف هستند؛ مثال: ۱، ۳، ۵-۷. خالی گذاشتن یعنی همه صفحات."
+                                       Foreground="#858496" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,8"/>
+                            <TextBox x:Name="PageSelectionText" Text="" TextChanged="PageSelectionText_TextChanged"
+                                     ToolTip="مانند 1,3,5-7" MinHeight="40"/>
+                            <DockPanel Margin="4,5,4,0">
                                 <TextBlock x:Name="SelectedPagesInfo" Text="صفحات انتخاب‌شده: ۰"
-                                           Foreground="#2563EB" FontWeight="Bold" VerticalAlignment="Center"/>
-                                <ComboBox x:Name="ParityCombo" DockPanel.Dock="Left" Width="150" SelectedIndex="0"
-                                          SelectionChanged="ParityCombo_SelectionChanged">
+                                           Foreground="#6547E8" FontWeight="Bold" VerticalAlignment="Center"/>
+                                <ComboBox x:Name="ParityCombo" DockPanel.Dock="Left" Width="145" SelectedIndex="0">
                                     <ComboBoxItem Content="همه صفحات"/><ComboBoxItem Content="فقط فرد"/><ComboBoxItem Content="فقط زوج"/>
                                 </ComboBox>
                             </DockPanel>
                         </StackPanel>
-                    </GroupBox>
+                    </Border>
                 </StackPanel>
                 <StackPanel Grid.Column="2">
-                    <GroupBox Header="تنظیمات چاپ">
+                    <GroupBox Header="تنظیمات برگه">
                         <StackPanel>
-                            <TextBlock Text="اندازه کاغذ"/><ComboBox x:Name="PaperCombo" SelectedIndex="0">
+                            <TextBlock Text="اندازه کاغذ" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
+                            <ComboBox x:Name="PaperCombo" SelectedIndex="0">
                                 <ComboBoxItem Content="A4"/><ComboBoxItem Content="Letter"/><ComboBoxItem Content="Legal"/>
                             </ComboBox>
-                            <TextBlock Text="جهت صفحه"/><ComboBox x:Name="OrientationCombo" SelectedIndex="0">
+                            <TextBlock Text="جهت صفحه" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
+                            <ComboBox x:Name="OrientationCombo" SelectedIndex="0">
                                 <ComboBoxItem Content="عمودی"/><ComboBoxItem Content="افقی"/>
                             </ComboBox>
-                            <TextBlock Text="مقیاس"/><ComboBox x:Name="ScaleCombo" SelectedIndex="0">
+                            <TextBlock Text="مقیاس محتوا" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
+                            <ComboBox x:Name="ScaleCombo" SelectedIndex="0">
                                 <ComboBoxItem Content="جای‌گیری در صفحه"/><ComboBoxItem Content="اندازه واقعی"/>
                             </ComboBox>
-                            <TextBlock Text="تعداد صفحات در هر برگ"/><ComboBox x:Name="PagesPerSheetCombo" SelectedIndex="0">
+                            <TextBlock Text="صفحه در هر برگ" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
+                            <ComboBox x:Name="PagesPerSheetCombo" SelectedIndex="0">
                                 <ComboBoxItem Content="1"/><ComboBoxItem Content="2"/><ComboBoxItem Content="4"/>
                                 <ComboBoxItem Content="6"/><ComboBoxItem Content="9"/><ComboBoxItem Content="16"/>
                             </ComboBox>
-                            <TextBlock Text="تعداد نسخه"/><TextBox x:Name="CopiesText" Text="1"/>
-                            <TextBlock Text="حاشیه‌ها (میلی‌متر؛ بالا، راست، پایین، چپ)" Margin="4,8,4,0"/>
+                            <TextBlock Text="تعداد نسخه" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
+                            <TextBox x:Name="CopiesText" Text="1"/>
+                            <TextBlock Text="حاشیه‌ها (میلی‌متر)" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
                             <UniformGrid Columns="4">
-                                <TextBox x:Name="TopMarginText" Text="0"/><TextBox x:Name="RightMarginText" Text="0"/>
-                                <TextBox x:Name="BottomMarginText" Text="0"/><TextBox x:Name="LeftMarginText" Text="0"/>
+                                <TextBox x:Name="TopMarginText" Text="0" ToolTip="بالا"/>
+                                <TextBox x:Name="RightMarginText" Text="0" ToolTip="راست"/>
+                                <TextBox x:Name="BottomMarginText" Text="0" ToolTip="پایین"/>
+                                <TextBox x:Name="LeftMarginText" Text="0" ToolTip="چپ"/>
                             </UniformGrid>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox Header="چاپ دوروی دستی">
                         <StackPanel>
-                            <CheckBox x:Name="ManualDuplexCheck" Content="ابتدا روی برگه‌ها، سپس پشت برگه‌ها" Margin="5,6" VerticalAlignment="Center"/>
-                            <TextBlock Text="ترتیب پشت‌ها" Foreground="#52647D"/>
+                            <CheckBox x:Name="ManualDuplexCheck" Content="چاپ روی برگه‌ها و سپس پشت آن‌ها"/>
+                            <TextBlock Text="ترتیب چاپ پشت برگه‌ها" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
                             <ComboBox x:Name="BackSideOrderCombo" SelectedIndex="0">
                                 <ComboBoxItem Content="معکوس (پیشنهادی)"/><ComboBoxItem Content="عادی"/>
                             </ComboBox>
-                            <TextBlock Text="برای چاپ دوروی دستی، پس از ارسال روی برگه‌ها، کاغذ را طبق راهنمای چاپگر دوباره وارد سینی کنید. جهت تغذیه در چاپگرها متفاوت است."
-                                       Foreground="#8A641C" TextWrapping="Wrap" Margin="5,10,5,5"/>
+                            <TextBlock Text="پس از چاپ روی برگه‌ها، کاغذها را طبق راهنمای چاپگر دوباره در سینی قرار دهید. جهت تغذیه در چاپگرها متفاوت است."
+                                       Foreground="#956B2B" FontSize="11" TextWrapping="Wrap" Margin="5,10,5,5"/>
                         </StackPanel>
                     </GroupBox>
-                    <Border Background="#EAF2FF" CornerRadius="10" Padding="12" Margin="6">
-                        <TextBlock Text="فایل‌های اصلی دست‌نخورده می‌مانند. PDFهای موقت فقط برای آماده‌سازی و ارسال سفارش به صف چاپ ویندوز ساخته می‌شوند."
-                                   Foreground="#244B83" TextWrapping="Wrap"/>
+                    <Border Background="#F0EDFF" CornerRadius="12" Padding="13" Margin="6">
+                        <StackPanel>
+                            <TextBlock Text="فایل اصلی محفوظ می‌ماند" Foreground="#523BC2" FontWeight="Bold"/>
+                            <TextBlock Text="فایل‌های موقت فقط برای آماده‌سازی سفارش و ارسال آن به صف چاپ ویندوز استفاده می‌شوند."
+                                       Foreground="#6D61A6" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </Grid>
