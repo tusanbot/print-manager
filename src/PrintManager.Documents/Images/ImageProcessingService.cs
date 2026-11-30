@@ -1,6 +1,7 @@
 using SkiaSharp;
 using SkiaSharp.HarfBuzz;
 using PdfSharp.Drawing;
+using PrintManager.Documents.Rendering;
 using PdfSharp.Pdf;
 
 namespace PrintManager.Documents.Images;

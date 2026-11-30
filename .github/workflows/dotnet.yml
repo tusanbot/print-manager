@@ -38,7 +38,7 @@ jobs:
       - name: Verify native runtime dependencies
         shell: pwsh
         run: |
-          $required = @("libSkiaSharp.dll", "pdfium.dll")
+          $required = @("libSkiaSharp.dll", "libHarfBuzzSharp.dll", "pdfium.dll")
           $missing = @()
           foreach ($name in $required) {
             $found = Get-ChildItem -Path ./publish/windows-x64 -Recurse -File -Filter $name
