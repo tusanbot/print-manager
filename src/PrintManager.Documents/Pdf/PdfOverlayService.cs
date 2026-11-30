@@ -122,7 +122,8 @@ public sealed class PdfOverlayService
             PdfOverlayPlacement.BottomLeft or PdfOverlayPlacement.BottomRight => height - rendered.Height - margin,
             _ => (height - rendered.Height) / 2
         };
-        using var image = XImage.FromStream(() => new MemoryStream(rendered.PngBytes));
+        using var stream = new MemoryStream(rendered.PngBytes);
+        using var image = XImage.FromStream(stream);
         graphics.DrawImage(image, Math.Max(0, x), Math.Max(0, y), rendered.Width, rendered.Height);
     }
 
