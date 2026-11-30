@@ -1,5 +1,6 @@
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
+using SkiaSharp;
 using PrintManager.Documents.Rendering;
 using PdfSharp.Pdf.IO;
 
