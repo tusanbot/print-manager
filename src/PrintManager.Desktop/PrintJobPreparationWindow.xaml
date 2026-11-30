@@ -265,7 +265,7 @@
                     </GroupBox>
                     <GroupBox Header="چاپ دوروی دستی">
                         <StackPanel>
-                            <CheckBox x:Name="ManualDuplexCheck" Content="چاپ روی برگه‌ها و سپس پشت آن‌ها" Checked="PrintSetting_Changed" Unchecked="PrintSetting_Changed"/>
+                            <CheckBox x:Name="ManualDuplexCheck" Content="چاپ دوروی دستی (فقط اگر چاپگر دوروی خودکار ندارد)" Checked="PrintSetting_Changed" Unchecked="PrintSetting_Changed"/>
                             <TextBlock Text="ترتیب چاپ پشت برگه‌ها" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
                             <ComboBox x:Name="BackSideOrderCombo" SelectedIndex="1">
                                 <ComboBoxItem Content="معکوس"/><ComboBoxItem Content="عادی"/>
