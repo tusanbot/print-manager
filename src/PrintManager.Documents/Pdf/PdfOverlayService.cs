@@ -1,6 +1,6 @@
 using PdfSharp.Drawing;
-using PdfSharp.Fonts;
 using PdfSharp.Pdf;
+using PrintManager.Documents.Rendering;
 using PdfSharp.Pdf.IO;
 
 namespace PrintManager.Documents.Pdf;
@@ -57,7 +57,6 @@ public sealed class PdfOverlayService
             throw new DirectoryNotFoundException("Output directory does not exist.");
 
         Validate(options);
-        EnsureFontResolver();
         var temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -104,54 +103,26 @@ public sealed class PdfOverlayService
         }
     }
 
-    private static void EnsureFontResolver()
-    {
-        if (GlobalFontSettings.FontResolver is not null) return;
-        GlobalFontSettings.FontResolver = new PrintManagerFontResolver();
-    }
-
-    private sealed class PrintManagerFontResolver : IFontResolver
-    {
-        private const string FaceName = "PrintManager-Regular";
-
-        public string DefaultFontName => "Arial";
-
-        public FontResolverInfo? ResolveTypeface(string familyName, bool isBold, bool isItalic) =>
-            new(FaceName);
-
-        public byte[]? GetFont(string faceName)
-        {
-            var candidates = OperatingSystem.IsWindows()
-                ? new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf"),
-                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "segoeui.ttf") }
-                : new[] { "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf" };
-            var fontPath = candidates.FirstOrDefault(File.Exists);
-            if (fontPath is null)
-                throw new FileNotFoundException("No supported system font was found for PDF text overlays.");
-            return File.ReadAllBytes(fontPath);
-        }
-    }
-
     private static void DrawText(XGraphics graphics, string text, double fontSize, XColor color,
         PdfOverlayPlacement placement, double width, double height)
     {
-        var font = new XFont("Arial", fontSize, XFontStyleEx.Regular);
-        var size = graphics.MeasureString(text, font);
+        var rendered = PersianTextRenderer.RenderPng(text,
+            SKColor.FromArgb(color.A, color.R, color.G, color.B), fontSize);
         const double margin = 18;
         var x = placement switch
         {
             PdfOverlayPlacement.TopLeft or PdfOverlayPlacement.BottomLeft => margin,
-            PdfOverlayPlacement.TopRight or PdfOverlayPlacement.BottomRight => width - size.Width - margin,
-            _ => (width - size.Width) / 2
+            PdfOverlayPlacement.TopRight or PdfOverlayPlacement.BottomRight => width - rendered.Width - margin,
+            _ => (width - rendered.Width) / 2
         };
         var y = placement switch
         {
-            PdfOverlayPlacement.TopLeft or PdfOverlayPlacement.TopRight => margin + size.Height,
-            PdfOverlayPlacement.BottomLeft or PdfOverlayPlacement.BottomRight => height - margin,
-            _ => (height + size.Height) / 2
+            PdfOverlayPlacement.TopLeft or PdfOverlayPlacement.TopRight => margin,
+            PdfOverlayPlacement.BottomLeft or PdfOverlayPlacement.BottomRight => height - rendered.Height - margin,
+            _ => (height - rendered.Height) / 2
         };
-        graphics.DrawString(text, font, new XSolidBrush(color), new XPoint(Math.Max(0, x), Math.Max(size.Height, y)));
+        using var image = XImage.FromStream(() => new MemoryStream(rendered.PngBytes));
+        graphics.DrawImage(image, Math.Max(0, x), Math.Max(0, y), rendered.Width, rendered.Height);
     }
 
     private static XColor ParseColor(string value)

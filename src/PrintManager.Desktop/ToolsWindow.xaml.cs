@@ -91,6 +91,7 @@ public partial class ToolsWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         _imagePaths.Clear();
         _imagePaths.AddRange(dialog.FileNames);
+        ProcessedPreviewImage.Source = null;
         ImageFilesList.ItemsSource = _imagePaths.Select(Path.GetFileName).ToArray();
         if (ImageFilesList.Items.Count > 0) ImageFilesList.SelectedIndex = 0;
         ImageStatus.Text = $"{_imagePaths.Count} تصویر انتخاب شد.";
@@ -108,6 +109,7 @@ public partial class ToolsWindow : Window
             bitmap.EndInit();
             bitmap.Freeze();
             SourcePreviewImage.Source = bitmap;
+            ProcessedPreviewImage.Source = null;
             ClearPerspectivePoints();
             PerspectivePointStatus.Text = "چهار گوشه را روی پیش‌نمایش انتخاب کنید: بالا-چپ، بالا-راست، پایین-راست، پایین-چپ.";
         }
@@ -288,12 +290,24 @@ public partial class ToolsWindow : Window
             if (_imagePaths.Count == 0) throw new InvalidOperationException("ابتدا تصویر انتخاب کنید.");
             var directory = Path.Combine(Path.GetDirectoryName(_imagePaths[0])!, "PrintManager-Edited");
             Directory.CreateDirectory(directory);
+            string? firstOutput = null;
             for (var index = 0; index < _imagePaths.Count; index++)
             {
                 var source = _imagePaths[index];
                 var output = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(source)}-edited.png");
                 if (File.Exists(output)) output = Path.Combine(directory, $"{Path.GetFileNameWithoutExtension(source)}-edited-{Guid.NewGuid():N}.png");
                 _imageProcessor.Process(source, output, ReadImageOptions(index));
+                if (index == 0) firstOutput = output;
+            }
+            if (firstOutput is not null && File.Exists(firstOutput))
+            {
+                var bitmap = new BitmapImage();
+                bitmap.BeginInit();
+                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                bitmap.UriSource = new Uri(firstOutput, UriKind.Absolute);
+                bitmap.EndInit();
+                bitmap.Freeze();
+                ProcessedPreviewImage.Source = bitmap;
             }
             ImageStatus.Text = $"پردازش {_imagePaths.Count} تصویر انجام شد. خروجی در پوشه PrintManager-Edited ذخیره شد.";
         }

@@ -1,4 +1,5 @@
 using SkiaSharp;
+using SkiaSharp.HarfBuzz;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf;
 
@@ -303,9 +304,11 @@ public sealed class ImageProcessingService
     private static void DrawLabel(SKCanvas canvas, int width, int height, string text, string color,
         double fontSize, ImageOverlayPlacement placement, ImageOverlayBackground background, string backgroundColor)
     {
+        using var typeface = PersianTextRenderer.CreateTypeface();
         using var paint = new SKPaint { Color = SKColor.Parse(color), IsAntialias = true };
-        using var font = new SKFont(SKTypeface.Default, (float)fontSize);
-        var textWidth = font.MeasureText(text);
+        using var font = new SKFont(typeface, (float)fontSize);
+        using var shaper = new SKShaper(typeface);
+        var textWidth = Math.Abs(shaper.Shape(text, font).Width);
         var padding = (float)Math.Max(6, fontSize * 0.3);
         var x = placement switch
         {
@@ -329,7 +332,7 @@ public sealed class ImageProcessingService
             if (background == ImageOverlayBackground.Circle) canvas.DrawOval(rect, bg);
             else canvas.DrawRoundRect(rect, padding * 0.35f, padding * 0.35f, bg);
         }
-        canvas.DrawText(text, x, baseline, SKTextAlign.Left, font, paint);
+        canvas.DrawShapedText(shaper, text, x, baseline, SKTextAlign.Left, font, paint);
     }
 }
 

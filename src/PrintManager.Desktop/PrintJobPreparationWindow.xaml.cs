@@ -69,7 +69,15 @@ public partial class PrintJobPreparationWindow : Window
     {
         if (PresetCombo.SelectedIndex < 0 || PresetCombo.SelectedIndex >= _availablePresets.Count) return;
         var preset = _availablePresets[PresetCombo.SelectedIndex];
-        PaperCombo.SelectedIndex = (int)preset.Layout.PaperSize;
+        PaperCombo.SelectedIndex = preset.Layout.PaperSize switch
+        {
+            PrintManager.Core.Printing.PaperSize.A3 => 0,
+            PrintManager.Core.Printing.PaperSize.A4 => 1,
+            PrintManager.Core.Printing.PaperSize.A5 => 2,
+            PrintManager.Core.Printing.PaperSize.Letter => 3,
+            PrintManager.Core.Printing.PaperSize.Legal => 4,
+            _ => 1
+        };
         OrientationCombo.SelectedIndex = (int)preset.Layout.Orientation;
         ScaleCombo.SelectedIndex = (int)preset.Layout.ScaleMode;
         PagesPerSheetCombo.SelectedIndex = preset.Layout.PagesPerSheet switch
@@ -896,12 +904,15 @@ public partial class PrintJobPreparationWindow : Window
 
     private void FileEnabled_Changed(object sender, RoutedEventArgs e)
     {
+        PreviewPagesList.Items.Refresh();
+        FilesList.Items.Refresh();
         UpdateSelectedPagesInfo();
         UpdatePrintEstimate();
     }
 
     private void PageEnabled_Changed(object sender, RoutedEventArgs e)
     {
+        FilesList.Items.Refresh();
         UpdateSelectedPagesInfo();
         UpdatePrintEstimate();
     }

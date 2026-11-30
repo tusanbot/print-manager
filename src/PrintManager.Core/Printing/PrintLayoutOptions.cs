@@ -2,11 +2,11 @@ namespace PrintManager.Core.Printing;
 
 public enum PaperSize
 {
-    A3,
-    A4,
-    A5,
-    Letter,
-    Legal
+    A4 = 0,
+    Letter = 1,
+    Legal = 2,
+    A3 = 3,
+    A5 = 4
 }
 
 public enum PageOrientation
