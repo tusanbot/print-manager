@@ -918,6 +918,7 @@ public partial class PrintJobPreparationWindow : Window
         _visiblePages.Clear();
         foreach (var page in file.Pages) _previewPages.Remove(page);
         _printFiles.Remove(file);
+        PageSelectionText.Text = string.Empty;
         FilesList.SelectedIndex = _printFiles.Count == 0 ? -1 : Math.Min(index, _printFiles.Count - 1);
         DocumentInfo.Text = $"فایل‌های باقی‌مانده: {_printFiles.Count:N0}  |  صفحات قابل مدیریت: {_previewPages.Count:N0}";
         RefreshPageOrderLabels();
@@ -957,9 +958,11 @@ public partial class PrintJobPreparationWindow : Window
             get => Pages.Count == 0 || Pages.Any(page => page.IsEnabledForPrint);
             set { foreach (var page in Pages) page.IsEnabledForPrint = value; }
         }
-        private static string FormatFileSize(long bytes) => bytes >= 1024 * 1024
-            ? $"{bytes / (1024d * 1024d):N1} MB"
-            : $"{Math.Max(1, bytes / 1024d):N0} KB";
+        private static string FormatFileSize(long bytes) => bytes < 1024
+            ? $"{bytes:N0} B"
+            : bytes < 1024 * 1024
+                ? $"{bytes / 1024d:N1} KB"
+                : $"{bytes / (1024d * 1024d):N1} MB";
     }
 
     private sealed class PreviewPageItem(int sourcePageNumber, int filePageNumber, PrintFileItem file)
