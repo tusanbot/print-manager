@@ -1,5 +1,7 @@
 using PdfSharp.Pdf;
 using PrintManager.Documents.Pdf;
+using PrintManager.Documents.Rendering;
+using SkiaSharp;
 using Xunit;
 
 namespace PrintManager.Documents.Tests;
@@ -41,6 +43,16 @@ public sealed class PdfOverlayTests : IDisposable
         Assert.Contains("Page 7 / 2", result.GetPage(1).Text);
         Assert.Contains("Page 8 / 2", result.GetPage(2).Text);
         Assert.Contains("ARCHIVE COPY", result.GetPage(1).Text);
+    }
+
+    [Fact]
+    public void ShapesPersianTextIntoAVisiblePngOverlay()
+    {
+        var rendered = PersianTextRenderer.RenderPng("صفحه ۱۲ از ۲۰", SKColors.Black, 18);
+        Assert.True(rendered.Width > 0);
+        Assert.True(rendered.Height > 0);
+        Assert.True(rendered.PngBytes.Length > 100);
+        Assert.Equal(0x89, rendered.PngBytes[0]);
     }
 
     [Fact]

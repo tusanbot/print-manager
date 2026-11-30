@@ -1,4 +1,5 @@
 using PdfSharp.Drawing;
+using PdfSharp.Fonts;
 using PdfSharp.Pdf;
 using SkiaSharp;
 using PrintManager.Documents.Rendering;
@@ -58,6 +59,7 @@ public sealed class PdfOverlayService
             throw new DirectoryNotFoundException("Output directory does not exist.");
 
         Validate(options);
+        EnsureFontResolver();
         var temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -104,19 +106,65 @@ public sealed class PdfOverlayService
         }
     }
 
+    private static void EnsureFontResolver()
+    {
+        if (GlobalFontSettings.FontResolver is not null) return;
+        GlobalFontSettings.FontResolver = new PrintManagerFontResolver();
+    }
+
+    private sealed class PrintManagerFontResolver : IFontResolver
+    {
+        private const string FaceName = "PrintManager-Regular";
+        public string DefaultFontName => "Arial";
+        public FontResolverInfo? ResolveTypeface(string familyName, bool isBold, bool isItalic) => new(FaceName);
+
+        public byte[]? GetFont(string faceName)
+        {
+            var candidates = OperatingSystem.IsWindows()
+                ? new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "tahoma.ttf") }
+                : new[] { "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                    "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf" };
+            var fontPath = candidates.FirstOrDefault(File.Exists);
+            if (fontPath is null)
+                throw new FileNotFoundException("No supported system font was found for PDF text overlays.");
+            return File.ReadAllBytes(fontPath);
+        }
+    }
+
     private static void DrawText(XGraphics graphics, string text, double fontSize, XColor color,
         PdfOverlayPlacement placement, double width, double height)
     {
+        const double margin = 18;
+        if (!ContainsRightToLeftText(text))
+        {
+            var font = new XFont("Arial", fontSize, XFontStyleEx.Regular);
+            var size = graphics.MeasureString(text, font);
+            var x = placement switch
+            {
+                PdfOverlayPlacement.TopLeft or PdfOverlayPlacement.BottomLeft => margin,
+                PdfOverlayPlacement.TopRight or PdfOverlayPlacement.BottomRight => width - size.Width - margin,
+                _ => (width - size.Width) / 2
+            };
+            var y = placement switch
+            {
+                PdfOverlayPlacement.TopLeft or PdfOverlayPlacement.TopRight => margin + size.Height,
+                PdfOverlayPlacement.BottomLeft or PdfOverlayPlacement.BottomRight => height - margin,
+                _ => (height + size.Height) / 2
+            };
+            graphics.DrawString(text, font, new XSolidBrush(color), new XPoint(Math.Max(0, x), Math.Max(size.Height, y)));
+            return;
+        }
+
         var rendered = PersianTextRenderer.RenderPng(text,
             new SKColor(color.R, color.G, color.B, (byte)Math.Clamp(Math.Round(color.A * 255), 0, 255)), fontSize);
-        const double margin = 18;
-        var x = placement switch
+        var imageX = placement switch
         {
             PdfOverlayPlacement.TopLeft or PdfOverlayPlacement.BottomLeft => margin,
             PdfOverlayPlacement.TopRight or PdfOverlayPlacement.BottomRight => width - rendered.Width - margin,
             _ => (width - rendered.Width) / 2
         };
-        var y = placement switch
+        var imageY = placement switch
         {
             PdfOverlayPlacement.TopLeft or PdfOverlayPlacement.TopRight => margin,
             PdfOverlayPlacement.BottomLeft or PdfOverlayPlacement.BottomRight => height - rendered.Height - margin,
@@ -124,8 +172,11 @@ public sealed class PdfOverlayService
         };
         using var stream = new MemoryStream(rendered.PngBytes);
         using var image = XImage.FromStream(stream);
-        graphics.DrawImage(image, Math.Max(0, x), Math.Max(0, y), rendered.Width, rendered.Height);
+        graphics.DrawImage(image, Math.Max(0, imageX), Math.Max(0, imageY), rendered.Width, rendered.Height);
     }
+
+    private static bool ContainsRightToLeftText(string text) => text.Any(character =>
+        character is >= '\u0590' and <= '\u08FF' or >= '\uFB1D' and <= '\uFEFF');
 
     private static XColor ParseColor(string value)
     {
