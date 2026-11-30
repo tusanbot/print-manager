@@ -114,12 +114,27 @@
                                     FontSize="14" Padding="14,13" Margin="2,4,2,8"/>
                             <TextBlock Text="چند فایل PDF و تصویر را با هم انتخاب کن." Foreground="#858496"
                                        FontSize="12" Margin="5,0,5,8" TextWrapping="Wrap"/>
-                            <Border Background="#F8F7FC" BorderBrush="#EAE8F3" BorderThickness="1" CornerRadius="10" Padding="9">
-                                <TextBox x:Name="PathText" IsReadOnly="True" MinHeight="58" TextWrapping="Wrap"
-                                         VerticalContentAlignment="Top" Background="Transparent" BorderThickness="0"
-                                         ToolTip="فایل‌های اضافه‌شده به سفارش"/>
-                            </Border>
-                            <TextBlock x:Name="DocumentInfo" Margin="7,10,7,5" Foreground="#514E69"
+                            <ListBox x:Name="FilesList" MinHeight="150" MaxHeight="270" Margin="2,4"
+                                     SelectionChanged="FilesList_SelectionChanged">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="1">
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="34"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Icon}" FontSize="22" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                            <StackPanel Grid.Column="1" Margin="7,0">
+                                                <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Details}" Foreground="#858496" FontSize="11"/>
+                                            </StackPanel>
+                                            <CheckBox Grid.Column="2" IsChecked="{Binding IsEnabled, Mode=TwoWay}"
+                                                      VerticalAlignment="Center" ToolTip="استفاده از این فایل در چاپ"
+                                                      Checked="FileEnabled_Changed" Unchecked="FileEnabled_Changed"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="با انتخاب هر فایل، صفحات همان فایل نمایش داده می‌شود. تیک فایل یا صفحه را برای حذف از سفارش بردارید."
+                                       Foreground="#858496" FontSize="11" Margin="5,5,5,2" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="DocumentInfo" Margin="7,6,7,5" Foreground="#514E69"
                                        FontSize="12" TextWrapping="Wrap"/>
                             <WrapPanel Margin="2,7,2,0">
                                 <Border Background="#FCE9E9" CornerRadius="6" Padding="7,4" Margin="2">
@@ -136,13 +151,25 @@
                     </GroupBox>
                     <GroupBox Header="صفحه‌ها و ترتیب چاپ">
                         <StackPanel>
-                            <TextBlock Text="با کشیدن صفحه‌ها ترتیب را عوض کن؛ یا یک صفحه را انتخاب و جایگاهش را دستی وارد کن."
+                            <TextBlock Text="صفحات فایل انتخاب‌شده؛ برای غیرفعال‌کردن هر صفحه، تیک آن را بردارید. جابه‌جایی فقط در همین فایل انجام می‌شود."
                                        Foreground="#858496" FontSize="12" TextWrapping="Wrap" Margin="4,0,4,8"/>
-                            <ListBox x:Name="PreviewPagesList" DisplayMemberPath="DisplayName"
+                            <ListBox x:Name="PreviewPagesList"
                                      SelectionChanged="PreviewPagesList_SelectionChanged" MinHeight="270" MaxHeight="390"
                                      AllowDrop="True" PreviewMouseLeftButtonDown="PreviewPagesList_PreviewMouseLeftButtonDown"
                                      PreviewMouseMove="PreviewPagesList_PreviewMouseMove"
-                                     DragOver="PreviewPagesList_DragOver" Drop="PreviewPagesList_Drop"/>
+                                     DragOver="PreviewPagesList_DragOver" Drop="PreviewPagesList_Drop">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsEnabledForPrint, Mode=TwoWay}"
+                                                      VerticalAlignment="Center" Margin="0,0,8,0"
+                                                      Checked="PageEnabled_Changed" Unchecked="PageEnabled_Changed"
+                                                      ToolTip="استفاده از این صفحه در چاپ"/>
+                                            <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
                             <WrapPanel Margin="0,7,0,0">
                                 <Button Content="↑ انتقال به بالا" Click="MovePreviewPageUp_Click"/>
                                 <Button Content="↓ انتقال به پایین" Click="MovePreviewPageDown_Click"/>
@@ -206,8 +233,9 @@
                             <DockPanel><TextBox x:Name="PresetNameText" ToolTip="نام پروفایل جدید"/><Button DockPanel.Dock="Left" Content="ذخیره پروفایل" Click="SavePreset_Click"/></DockPanel>
                             <TextBlock x:Name="EstimateText" Text="برآورد: هنوز فایلی انتخاب نشده" Foreground="#6547E8" FontSize="12" TextWrapping="Wrap" Margin="5,8,5,8"/>
                             <TextBlock Text="اندازه کاغذ" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
-                            <ComboBox x:Name="PaperCombo" SelectedIndex="0" SelectionChanged="PrintSetting_Changed">
-                                <ComboBoxItem Content="A4"/><ComboBoxItem Content="Letter"/><ComboBoxItem Content="Legal"/>
+                            <ComboBox x:Name="PaperCombo" SelectedIndex="1" SelectionChanged="PrintSetting_Changed">
+                                <ComboBoxItem Content="A3"/><ComboBoxItem Content="A4"/><ComboBoxItem Content="A5"/>
+                                <ComboBoxItem Content="Letter"/><ComboBoxItem Content="Legal"/>
                             </ComboBox>
                             <TextBlock Text="جهت صفحه" Foreground="#77778A" FontSize="12" Margin="5,8,5,0"/>
                             <ComboBox x:Name="OrientationCombo" SelectedIndex="0" SelectionChanged="PrintSetting_Changed">
@@ -237,8 +265,8 @@
                         <StackPanel>
                             <CheckBox x:Name="ManualDuplexCheck" Content="چاپ روی برگه‌ها و سپس پشت آن‌ها" Checked="PrintSetting_Changed" Unchecked="PrintSetting_Changed"/>
                             <TextBlock Text="ترتیب چاپ پشت برگه‌ها" Foreground="#77778A" FontSize="12" Margin="5,5,5,0"/>
-                            <ComboBox x:Name="BackSideOrderCombo" SelectedIndex="0">
-                                <ComboBoxItem Content="معکوس (پیشنهادی)"/><ComboBoxItem Content="عادی"/>
+                            <ComboBox x:Name="BackSideOrderCombo" SelectedIndex="1">
+                                <ComboBoxItem Content="معکوس"/><ComboBoxItem Content="عادی"/>
                             </ComboBox>
                             <TextBlock Text="پس از چاپ روی برگه‌ها، کاغذها را طبق راهنمای چاپگر دوباره در سینی قرار دهید. جهت تغذیه در چاپگرها متفاوت است."
                                        Foreground="#956B2B" FontSize="11" TextWrapping="Wrap" Margin="5,10,5,5"/>

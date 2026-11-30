@@ -32,18 +32,26 @@ public partial class ToolsWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         _renamePaths.Clear();
         _renamePaths.AddRange(dialog.FileNames);
+        RenameNewName.Clear();
         RenameList.ItemsSource = _renamePaths.Select(Path.GetFileName).ToArray();
         _renamePreview = [];
         RenameStatus.Text = $"{_renamePaths.Count} فایل انتخاب شد.";
     }
 
-    private BatchRenameOptions ReadRenameOptions() => new()
+    private BatchRenameOptions ReadRenameOptions()
     {
-        Pattern = RenamePattern.Text, Prefix = RenamePrefix.Text, Suffix = RenameSuffix.Text,
-        StartNumber = ReadInt(RenameStart.Text, "شماره شروع"),
-        NumberDigits = ReadInt(RenameDigits.Text, "تعداد رقم"),
-        PreserveExtension = PreserveExtension.IsChecked == true
-    };
+        var name = RenameNewName.Text.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("نام جدید را وارد کنید.");
+        var pattern = _renamePaths.Count > 1 ? name + "-{number}" : name;
+        return new BatchRenameOptions
+        {
+            Pattern = pattern,
+            StartNumber = ReadInt(RenameStart.Text, "شماره شروع"),
+            NumberDigits = ReadInt(RenameDigits.Text, "تعداد رقم"),
+            PreserveExtension = PreserveExtension.IsChecked == true
+        };
+    }
 
     private void PreviewRename_Click(object sender, RoutedEventArgs e)
     {
@@ -238,6 +246,39 @@ public partial class ToolsWindow : Window
             GapMm = ReadDouble(GapText.Text, "فاصله"),
             DrawCropMarks = CropMarksCheck.IsChecked == true
         };
+    }
+
+    private void PreviewImageChanges_Click(object sender, RoutedEventArgs e)
+    {
+        string? previewPath = null;
+        try
+        {
+            if (ImageFilesList.SelectedIndex < 0 || ImageFilesList.SelectedIndex >= _imagePaths.Count)
+                throw new InvalidOperationException("ابتدا یک تصویر را انتخاب کنید.");
+            previewPath = Path.Combine(Path.GetTempPath(), "PrintManager", "Preview", Guid.NewGuid().ToString("N") + ".png");
+            Directory.CreateDirectory(Path.GetDirectoryName(previewPath)!);
+            _imageProcessor.Process(_imagePaths[ImageFilesList.SelectedIndex], previewPath,
+                ReadImageOptions(ImageFilesList.SelectedIndex));
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(previewPath, UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            ProcessedPreviewImage.Source = bitmap;
+            ImageStatus.Text = "پیش‌نمایش تغییرات آماده شد؛ فایل اصلی بدون تغییر است.";
+        }
+        catch (Exception ex)
+        {
+            ProcessedPreviewImage.Source = null;
+            ImageStatus.Text = ex.Message;
+            MessageBox.Show(this, ex.Message, "خطا در پیش‌نمایش", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (previewPath is not null)
+                try { if (File.Exists(previewPath)) File.Delete(previewPath); } catch (IOException) { }
+        }
     }
 
     private void ProcessImages_Click(object sender, RoutedEventArgs e)

@@ -28,12 +28,15 @@ public partial class PrintJobPreparationWindow : Window
     private readonly ImagePdfConverter _imagePdfConverter = new();
     private readonly PdfDocumentEditor _pdfEditor = new();
     private readonly ObservableCollection<PreviewPageItem> _previewPages = new();
+    private readonly ObservableCollection<PreviewPageItem> _visiblePages = new();
+    private readonly ObservableCollection<PrintFileItem> _printFiles = new();
     private string? _reorderedPdfPath;
 
     public PrintJobPreparationWindow()
     {
         InitializeComponent();
-        PreviewPagesList.ItemsSource = _previewPages;
+        FilesList.ItemsSource = _printFiles;
+        PreviewPagesList.ItemsSource = _visiblePages;
         LoadPrintPresets();
         Closed += (_, _) => { DisposePreviewDocument(); DeleteTemporaryPdf(); DeleteReorderedPdf(); };
     }
@@ -126,7 +129,7 @@ public partial class PrintJobPreparationWindow : Window
             var temporaryDirectory = Path.Combine(Path.GetTempPath(), "PrintManager", "PrintJobs");
             Directory.CreateDirectory(temporaryDirectory);
             var pieces = new List<string>();
-            var fileSummaries = new List<string>();
+            var fileDetails = new List<(string Path, string Name, long Size, int PageCount, string Icon)>();
             var resolutionWarnings = new List<string>();
             var imageIndex = 0;
 
@@ -137,7 +140,7 @@ public partial class PrintJobPreparationWindow : Window
                 {
                     var document = await _inspector.InspectAsync(path);
                     pieces.Add(document.SourcePath);
-                    fileSummaries.Add($"{document.FileName}: {document.PageCount:N0} صفحه");
+                    fileDetails.Add((path, document.FileName, new FileInfo(path).Length, document.PageCount, "📄"));
                 }
                 else if (extension is ".jpg" or ".jpeg" or ".png")
                 {
@@ -149,7 +152,8 @@ public partial class PrintJobPreparationWindow : Window
                     _imagePdfConverter.ConvertToPdf([image], imagePdf);
                     _temporaryPdfPaths.Add(imagePdf);
                     pieces.Add(imagePdf);
-                    fileSummaries.Add($"{Path.GetFileName(path)}: ۱ صفحه");
+                    fileDetails.Add((path, Path.GetFileName(path), new FileInfo(path).Length, 1,
+                        extension == ".png" ? "🖼️" : "📷"));
                 }
                 else
                 {
@@ -179,15 +183,24 @@ public partial class PrintJobPreparationWindow : Window
             if (_previewDocument.PageCount != _pageCount)
                 throw new InvalidDataException("تعداد صفحات سند پس از بازخوانی با مشخصات اولیه یکسان نیست.");
             _previewPages.Clear();
-            for (var page = 1; page <= _pageCount; page++)
-                _previewPages.Add(new PreviewPageItem(page, page));
+            _visiblePages.Clear();
+            _printFiles.Clear();
+            var combinedPageNumber = 1;
+            foreach (var detail in fileDetails)
+            {
+                var file = new PrintFileItem(detail.Path, detail.Name, detail.Size, detail.PageCount, detail.Icon);
+                for (var localPage = 1; localPage <= detail.PageCount; localPage++)
+                {
+                    var page = new PreviewPageItem(combinedPageNumber++, localPage, file);
+                    file.Pages.Add(page);
+                    _previewPages.Add(page);
+                }
+                _printFiles.Add(file);
+            }
 
-            PreviewPagesList.Items.Refresh();
-            PreviewPagesList.SelectedIndex = 0;
+            FilesList.SelectedIndex = 0;
             PageSelectionText.Text = string.Empty;
-            PathText.Text = string.Join("  |  ", selectedPaths.Select(Path.GetFileName));
-            DocumentInfo.Text = $"مجموع صفحات: {_pageCount:N0}  |  تعداد فایل‌ها: {selectedPaths.Length:N0}\n" +
-                string.Join("   •   ", fileSummaries) +
+            DocumentInfo.Text = $"مجموع فایل‌ها: {_printFiles.Count:N0}  |  مجموع صفحات: {_pageCount:N0}" +
                 (resolutionWarnings.Count == 0 ? "" : "\nهشدار کیفیت پایین: " + string.Join("، ", resolutionWarnings));
             StatusText.Text = "فایل‌ها وارد صف شدند. ترتیب صفحات را بررسی کنید و سپس مستقیماً چاپ بگیرید.";
             UpdateSelectedPagesInfo();
@@ -199,11 +212,14 @@ public partial class PrintJobPreparationWindow : Window
             _documentPath = null;
             _pageCount = 0;
             _previewPages.Clear();
+            _visiblePages.Clear();
+            _printFiles.Clear();
+            FilesList.Items.Refresh();
+            PreviewPagesList.Items.Refresh();
             PagePreviewImage.Source = null;
             DeleteTemporaryPdf();
             DeleteReorderedPdf();
             PageSelectionText.Text = string.Empty;
-            PathText.Text = string.Empty;
             DocumentInfo.Text = string.Empty;
             StatusText.Text = "ورود فایل‌ها ناموفق بود.";
             MessageBox.Show(this, ex.Message, "خطا در ورود فایل", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -343,9 +359,12 @@ public partial class PrintJobPreparationWindow : Window
     {
         var index = PreviewPagesList.SelectedIndex;
         var target = index + offset;
-        if (index < 0 || target < 0 || target >= _previewPages.Count) return;
-        var selected = _previewPages[index];
-        _previewPages.Move(index, target);
+        if (index < 0 || target < 0 || target >= _visiblePages.Count) return;
+        var selected = _visiblePages[index];
+        var globalIndex = _previewPages.IndexOf(selected);
+        var globalTarget = _previewPages.IndexOf(_visiblePages[target]);
+        if (globalIndex < 0 || globalTarget < 0) return;
+        _previewPages.Move(globalIndex, globalTarget);
         RefreshPageOrderLabels();
         PreviewPagesList.SelectedItem = selected;
         StatusText.Text = "ترتیب چاپ تغییر کرد؛ این ترتیب هنگام ارسال به چاپگر اعمال می‌شود.";
@@ -355,12 +374,13 @@ public partial class PrintJobPreparationWindow : Window
     {
         if (PreviewPagesList.SelectedItem is not PreviewPageItem selected) return;
         if (!int.TryParse(PageOrderText.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var requested) ||
-            requested < 1 || requested > _previewPages.Count)
+            requested < 1 || requested > _visiblePages.Count)
         {
-            MessageBox.Show(this, $"شماره ترتیب باید بین ۱ و {_previewPages.Count} باشد.", "شماره ترتیب نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"شماره ترتیب باید بین ۱ و {_visiblePages.Count} باشد.", "شماره ترتیب نامعتبر", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        _previewPages.Move(_previewPages.IndexOf(selected), requested - 1);
+        var target = _visiblePages[requested - 1];
+        _previewPages.Move(_previewPages.IndexOf(selected), _previewPages.IndexOf(target));
         RefreshPageOrderLabels();
         PreviewPagesList.SelectedItem = selected;
         StatusText.Text = $"صفحه به جایگاه {requested} منتقل شد.";
@@ -370,6 +390,10 @@ public partial class PrintJobPreparationWindow : Window
     {
         for (var index = 0; index < _previewPages.Count; index++)
             _previewPages[index].OrderNumber = index + 1;
+        _visiblePages.Clear();
+        if (FilesList.SelectedItem is PrintFileItem selectedFile)
+            foreach (var page in _previewPages.Where(page => ReferenceEquals(page.File, selectedFile)))
+                _visiblePages.Add(page);
         PreviewPagesList.Items.Refresh();
         UpdateSelectedPagesInfo();
     }
@@ -405,10 +429,12 @@ public partial class PrintJobPreparationWindow : Window
             target = System.Windows.Media.VisualTreeHelper.GetParent(target);
         var targetIndex = target is System.Windows.Controls.ListBoxItem listItem
             ? PreviewPagesList.ItemContainerGenerator.IndexFromContainer(listItem)
-            : _previewPages.Count - 1;
+            : _visiblePages.Count - 1;
         var sourceIndex = _previewPages.IndexOf(dragged);
-        if (sourceIndex < 0 || targetIndex < 0 || sourceIndex == targetIndex) return;
-        _previewPages.Move(sourceIndex, targetIndex);
+        if (sourceIndex < 0 || targetIndex < 0 || targetIndex >= _visiblePages.Count) return;
+        var globalTargetIndex = _previewPages.IndexOf(_visiblePages[targetIndex]);
+        if (globalTargetIndex < 0 || sourceIndex == globalTargetIndex) return;
+        _previewPages.Move(sourceIndex, globalTargetIndex);
         RefreshPageOrderLabels();
         PreviewPagesList.SelectedItem = dragged;
         StatusText.Text = "صفحه با کشیدن و رها کردن جابه‌جا شد.";
@@ -496,6 +522,7 @@ public partial class PrintJobPreparationWindow : Window
             throw new ArgumentException("حداقل یک صفحه برای چاپ انتخاب کنید.");
 
         var selected = selectedPositions
+            .Where(position => _previewPages[position - 1].IsEnabledForPrint)
             .Where(position => ParityCombo.SelectedIndex switch
             {
                 1 => position % 2 == 1,
@@ -720,9 +747,11 @@ public partial class PrintJobPreparationWindow : Window
         {
             PaperSize = PaperCombo.SelectedIndex switch
             {
-                0 => PrintManager.Core.Printing.PaperSize.A4,
-                1 => PrintManager.Core.Printing.PaperSize.Letter,
-                2 => PrintManager.Core.Printing.PaperSize.Legal,
+                0 => PrintManager.Core.Printing.PaperSize.A3,
+                1 => PrintManager.Core.Printing.PaperSize.A4,
+                2 => PrintManager.Core.Printing.PaperSize.A5,
+                3 => PrintManager.Core.Printing.PaperSize.Letter,
+                4 => PrintManager.Core.Printing.PaperSize.Legal,
                 _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
             },
             Orientation = OrientationCombo.SelectedIndex switch
@@ -820,7 +849,9 @@ public partial class PrintJobPreparationWindow : Window
     private static System.Drawing.Printing.PaperSize CreateRequestedPaperSize(PrintManager.Core.Printing.PaperSize paperSize) =>
         paperSize switch
         {
+            PrintManager.Core.Printing.PaperSize.A3 => new System.Drawing.Printing.PaperSize("A3", 1169, 1654),
             PrintManager.Core.Printing.PaperSize.A4 => new System.Drawing.Printing.PaperSize("A4", 827, 1169),
+            PrintManager.Core.Printing.PaperSize.A5 => new System.Drawing.Printing.PaperSize("A5", 583, 827),
             PrintManager.Core.Printing.PaperSize.Letter => new System.Drawing.Printing.PaperSize("Letter", 850, 1100),
             PrintManager.Core.Printing.PaperSize.Legal => new System.Drawing.Printing.PaperSize("Legal", 850, 1400),
             _ => throw new InvalidOperationException("اندازه کاغذ معتبر نیست.")
@@ -852,11 +883,58 @@ public partial class PrintJobPreparationWindow : Window
         return value;
     }
 
-    private sealed class PreviewPageItem(int sourcePageNumber, int orderNumber)
+    private void FilesList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        _visiblePages.Clear();
+        if (FilesList.SelectedItem is not PrintFileItem file) return;
+        foreach (var page in _previewPages.Where(page => ReferenceEquals(page.File, file)))
+            _visiblePages.Add(page);
+        PreviewPagesList.SelectedIndex = _visiblePages.Count == 0 ? -1 : 0;
+        UpdateSelectedPagesInfo();
+        UpdatePrintEstimate();
+    }
+
+    private void FileEnabled_Changed(object sender, RoutedEventArgs e)
+    {
+        UpdateSelectedPagesInfo();
+        UpdatePrintEstimate();
+    }
+
+    private void PageEnabled_Changed(object sender, RoutedEventArgs e)
+    {
+        UpdateSelectedPagesInfo();
+        UpdatePrintEstimate();
+    }
+
+    private sealed class PrintFileItem(string sourcePath, string fileName, long sizeBytes, int pageCount, string icon)
+    {
+        public string SourcePath { get; } = sourcePath;
+        public string FileName { get; } = fileName;
+        public long SizeBytes { get; } = sizeBytes;
+        public int PageCount { get; } = pageCount;
+        public string Icon { get; } = icon;
+        public string Details => Path.GetExtension(FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase)
+            ? $"{FormatFileSize(SizeBytes)}  |  {PageCount:N0} صفحه"
+            : FormatFileSize(SizeBytes);
+        public List<PreviewPageItem> Pages { get; } = [];
+        public bool IsEnabled
+        {
+            get => Pages.Count == 0 || Pages.Any(page => page.IsEnabledForPrint);
+            set { foreach (var page in Pages) page.IsEnabledForPrint = value; }
+        }
+        private static string FormatFileSize(long bytes) => bytes >= 1024 * 1024
+            ? $"{bytes / (1024d * 1024d):N1} MB"
+            : $"{Math.Max(1, bytes / 1024d):N0} KB";
+    }
+
+    private sealed class PreviewPageItem(int sourcePageNumber, int filePageNumber, PrintFileItem file)
     {
         public int SourcePageNumber { get; } = sourcePageNumber;
-        public int OrderNumber { get; set; } = orderNumber;
-        public string DisplayName => $"ترتیب {OrderNumber}  |  صفحه منبع {SourcePageNumber}";
+        public int FilePageNumber { get; } = filePageNumber;
+        public PrintFileItem File { get; } = file;
+        public int OrderNumber { get; set; } = sourcePageNumber;
+        public bool IsEnabledForPrint { get; set; } = true;
+        public string DisplayName => $"{File.FileName}  |  صفحه {FilePageNumber}  |  ترتیب چاپ {OrderNumber}";
     }
 
     private void DisposePreviewDocument()
