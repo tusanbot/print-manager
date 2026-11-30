@@ -108,7 +108,7 @@ public sealed class PdfOverlayService
         PdfOverlayPlacement placement, double width, double height)
     {
         var rendered = PersianTextRenderer.RenderPng(text,
-            new SKColor(color.R, color.G, color.B, color.A), fontSize);
+            new SKColor(color.R, color.G, color.B, (byte)Math.Clamp(Math.Round(color.A * 255), 0, 255)), fontSize);
         const double margin = 18;
         var x = placement switch
         {
