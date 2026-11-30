@@ -24,7 +24,9 @@ public sealed class PrintSheetLayoutCalculatorTests
     }
 
     [Theory]
+    [InlineData(PaperSize.A3, 297d, 420d)]
     [InlineData(PaperSize.A4, 210d, 297d)]
+    [InlineData(PaperSize.A5, 148d, 210d)]
     [InlineData(PaperSize.Letter, 215.9d, 279.4d)]
     [InlineData(PaperSize.Legal, 215.9d, 355.6d)]
     public void UsesConfiguredPaperSize(PaperSize paperSize, double width, double height)

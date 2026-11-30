@@ -263,7 +263,7 @@ public partial class PrintJobPreparationWindow : Window
             bitmap.EndInit();
             bitmap.Freeze();
             PagePreviewImage.Source = bitmap;
-            PreviewPageLabel.Text = $"ترتیب چاپ: {PreviewPagesList.SelectedIndex + 1} | صفحه منبع: {page.SourcePageNumber}";
+            PreviewPageLabel.Text = $"{page.File.FileName} | صفحه {page.FilePageNumber}";
         }
         catch (Exception ex)
         {
@@ -490,7 +490,7 @@ public partial class PrintJobPreparationWindow : Window
         try
         {
             var count = ReadSelectedPages(PageSelectionText.Text).Count;
-            SelectedPagesInfo.Text = $"انتخاب‌شده: {count:N0} از {_pageCount:N0} صفحه";
+            SelectedPagesInfo.Text = $"انتخاب‌شده: {count:N0} از {_previewPages.Count:N0} صفحه";
         }
         catch
         {
@@ -894,12 +894,36 @@ public partial class PrintJobPreparationWindow : Window
     private void FilesList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         _visiblePages.Clear();
-        if (FilesList.SelectedItem is not PrintFileItem file) return;
+        if (FilesList.SelectedItem is not PrintFileItem file)
+        {
+            PreviewPagesList.SelectedIndex = -1;
+            PagePreviewImage.Source = null;
+            return;
+        }
         foreach (var page in _previewPages.Where(page => ReferenceEquals(page.File, file)))
             _visiblePages.Add(page);
         PreviewPagesList.SelectedIndex = _visiblePages.Count == 0 ? -1 : 0;
         UpdateSelectedPagesInfo();
         UpdatePrintEstimate();
+    }
+
+    private void RemoveFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (FilesList.SelectedItem is not PrintFileItem file) return;
+        var index = FilesList.SelectedIndex;
+        if (MessageBox.Show(this, $"فایل «{file.FileName}» و صفحات آن از صف چاپ حذف شود؟",
+            "حذف فایل از صف", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _visiblePages.Clear();
+        foreach (var page in file.Pages) _previewPages.Remove(page);
+        _printFiles.Remove(file);
+        FilesList.SelectedIndex = _printFiles.Count == 0 ? -1 : Math.Min(index, _printFiles.Count - 1);
+        DocumentInfo.Text = $"فایل‌های باقی‌مانده: {_printFiles.Count:N0}  |  صفحات قابل مدیریت: {_previewPages.Count:N0}";
+        RefreshPageOrderLabels();
+        UpdateSelectedPagesInfo();
+        UpdatePrintEstimate();
+        StatusText.Text = $"فایل «{file.FileName}» از صف چاپ حذف شد؛ فایل اصلی حذف نشده است.";
     }
 
     private void FileEnabled_Changed(object sender, RoutedEventArgs e)
@@ -945,7 +969,7 @@ public partial class PrintJobPreparationWindow : Window
         public PrintFileItem File { get; } = file;
         public int OrderNumber { get; set; } = sourcePageNumber;
         public bool IsEnabledForPrint { get; set; } = true;
-        public string DisplayName => $"{File.FileName}  |  صفحه {FilePageNumber}  |  ترتیب چاپ {OrderNumber}";
+        public string DisplayName => $"{File.FileName}  |  صفحه {FilePageNumber}";
     }
 
     private void DisposePreviewDocument()

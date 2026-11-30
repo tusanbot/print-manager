@@ -40,7 +40,9 @@ public static class PrintSheetLayoutCalculator
 
         var (paperWidth, paperHeight) = options.PaperSize switch
         {
+            PaperSize.A3 => (297d, 420d),
             PaperSize.A4 => (210d, 297d),
+            PaperSize.A5 => (148d, 210d),
             PaperSize.Letter => (215.9d, 279.4d),
             PaperSize.Legal => (215.9d, 355.6d),
             _ => throw new ArgumentOutOfRangeException(nameof(options.PaperSize))

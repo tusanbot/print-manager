@@ -132,6 +132,8 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                            <Button Content="حذف فایل انتخاب‌شده از صف" Click="RemoveFile_Click"
+                                    Background="#FCE9E9" Foreground="#B42318" Margin="3,4"/>
                             <TextBlock Text="با انتخاب هر فایل، صفحات همان فایل نمایش داده می‌شود. تیک فایل یا صفحه را برای حذف از سفارش بردارید."
                                        Foreground="#858496" FontSize="11" Margin="5,5,5,2" TextWrapping="Wrap"/>
                             <TextBlock x:Name="DocumentInfo" Margin="7,6,7,5" Foreground="#514E69"
